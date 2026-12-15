@@ -1,0 +1,95 @@
+/** Planned workout, as composed on the site. */
+export interface PlannedSet {
+  /** Target repetitions: the set ends automatically when reached. */
+  reps: number;
+  /** Rest after this set, in seconds. */
+  restSec: number;
+  /** Optional load in kg (total). Absent = bodyweight or not specified. */
+  loadKg?: number;
+  /** Free text shown with the set (e.g. an abs superset). */
+  note?: string;
+}
+
+export interface PlannedExercise {
+  name: string;
+  sets: PlannedSet[];
+}
+
+export interface Workout {
+  exercises: PlannedExercise[];
+}
+
+/** `ready`: waiting for the user to start the next set. */
+export type Phase = "ready" | "set" | "rest" | "finished";
+
+export type EndedBy = "target" | "manual" | "workout_finished";
+
+export interface CompletedSet {
+  exerciseIndex: number;
+  setIndex: number;
+  targetReps: number;
+  reps: number;
+  loadKg?: number;
+  endedBy: EndedBy;
+}
+
+export interface HeartRateStats {
+  last: number | null;
+  max: number | null;
+  sum: number;
+  count: number;
+}
+
+/**
+ * Whole session state. Plain data (JSON-serialisable) so the server can
+ * persist it. Times are absolute epoch milliseconds and stay server-side:
+ * the watch API only ever sees relative durations (see `view`).
+ */
+export interface SessionState {
+  workout: Workout;
+  phase: Phase;
+  paused: boolean;
+  exerciseIndex: number;
+  setIndex: number;
+  /** Repetitions counted in the current set. */
+  reps: number;
+  /** End of the rest, while resting and not paused. */
+  restEndsAt: number | null;
+  /** Remaining rest, only while paused during a rest. */
+  restRemainingMs: number | null;
+  completed: CompletedSet[];
+  heartRate: HeartRateStats;
+  /** Incremented on every change; echoed in every API response. */
+  revision: number;
+}
+
+export type SessionEvent =
+  | { type: "set_started" }
+  /** `total` is the running total for the set, so a resend never double counts. */
+  | { type: "rep"; total: number }
+  | { type: "rep_corrected"; total: number }
+  | { type: "set_finished" }
+  | { type: "rest_skipped" }
+  | { type: "heart_rate"; bpm: number }
+  | { type: "pause" }
+  | { type: "resume" }
+  | { type: "workout_finished" };
+
+/** What clients display. No absolute timestamp, only durations. */
+export interface SessionView {
+  phase: Phase;
+  paused: boolean;
+  revision: number;
+  exerciseName: string | null;
+  exerciseNumber: number;
+  exerciseCount: number;
+  setNumber: number;
+  setCount: number;
+  targetReps: number | null;
+  reps: number;
+  loadKg: number | null;
+  note: string | null;
+  restRemainingSec: number | null;
+  nextUp: string | null;
+  heartRate: number | null;
+}
