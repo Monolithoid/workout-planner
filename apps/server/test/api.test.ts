@@ -1,0 +1,215 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { openDb } from "../src/db.js";
+import { ev, setup, startWithWatch, tmpDbPath, workout, type Ctx } from "./helpers.js";
+
+let ctx: Ctx;
+afterEach(async () => ctx?.app.close());
+
+describe("workouts", () => {
+  it("creates, lists, updates, duplicates and deletes", async () => {
+    ctx = await setup();
+    const me = ctx.as("a@example.org");
+    const w = await me.post("/api/workouts", workout);
+    expect(w.status).toBe(201);
+    expect((await me.get("/api/workouts")).json.workouts).toHaveLength(1);
+    expect((await me.put(`/api/workouts/${w.json.id}`, { ...workout, name: "Renamed" })).json.name).toBe("Renamed");
+    const copy = await me.post(`/api/workouts/${w.json.id}/duplicate`);
+    expect(copy.json.name).toBe("Renamed (copie)");
+    expect((await me.del(`/api/workouts/${w.json.id}`)).status).toBe(204);
+    expect((await me.get("/api/workouts")).json.workouts).toHaveLength(1);
+  });
+  it("rejects invalid workouts and anonymous calls", async () => {
+    ctx = await setup();
+    expect((await ctx.as("a@example.org").post("/api/workouts", { name: "x", workout: { exercises: [] } })).status).toBe(400);
+    expect((await ctx.app.inject({ method: "GET", url: "/api/workouts" })).statusCode).toBe(401);
+  });
+  it("isolates users", async () => {
+    ctx = await setup();
+    const w = await ctx.as("a@example.org").post("/api/workouts", workout);
+    const other = ctx.as("b@example.org");
+    expect((await other.get(`/api/workouts/${w.json.id}`)).status).toBe(404);
+    expect((await other.get("/api/workouts")).json.workouts).toHaveLength(0);
+    expect((await other.post("/api/sessions", { workoutId: w.json.id })).status).toBe(404);
+  });
+});
+
+describe("pairing", () => {
+  it("a code works once, then expires", async () => {
+    ctx = await setup();
+    const me = ctx.as("a@example.org");
+    const code = (await me.post("/api/pairing-codes")).json.code;
+    const ok = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code: code.toLowerCase() } });
+    expect(ok.statusCode).toBe(200);
+    const again = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } });
+    expect(again.statusCode).toBe(400);
+    const late = (await me.post("/api/pairing-codes")).json.code;
+    ctx.clock.t += 6 * 60_000;
+    expect((await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code: late } })).statusCode).toBe(400);
+  });
+  it("a revoked token is refused", async () => {
+    ctx = await setup();
+    const { me, watch } = await startWithWatch(ctx);
+    expect((await watch.get("/watch/state")).status).toBe(200);
+    const id = (await me.get("/api/devices")).json.devices[0].id;
+    expect((await me.del(`/api/devices/${id}`)).status).toBe(204);
+    expect((await watch.get("/watch/state")).status).toBe(401);
+    expect((await ctx.watch("nope").get("/watch/state")).status).toBe(401);
+  });
+  it("stores only a hash of the token", async () => {
+    ctx = await setup();
+    const { token } = await startWithWatch(ctx);
+    const rows = ctx.db.prepare("SELECT token_hash FROM devices").all() as { token_hash: string }[];
+    expect(rows.some((r) => r.token_hash === token)).toBe(false);
+  });
+});
+
+describe("watch protocol", () => {
+  it("sends the whole program in a short form", async () => {
+    ctx = await setup();
+    const { watch } = await startWithWatch(ctx);
+    const w = await watch.get("/watch/workout");
+    expect(w.json.ex[0]).toEqual({ n: "Dips", s: [[3, 120, 0], [2, 60, 0]] });
+    expect(JSON.stringify(w.json).length).toBeLessThan(2048);
+  });
+
+  it("runs a set, a rest and the next set", async () => {
+    ctx = await setup();
+    const { watch } = await startWithWatch(ctx);
+    let r = await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 3 })] });
+    expect(r.json.s.phase).toBe("rest");
+    expect(r.json.s.restRemainingSec).toBe(120);
+    ctx.clock.t += 121_000;
+    r = await watch.get("/watch/state");
+    expect(r.json.s.phase).toBe("ready");
+    expect(r.json.s.setNumber).toBe(2);
+  });
+
+  it("a batch resent after a cut never counts a rep twice, nor restarts a set", async () => {
+    ctx = await setup();
+    const { watch } = await startWithWatch(ctx);
+    const start = ev("set_started");
+    const r1 = ev("rep", { total: 1 });
+    const r2 = ev("rep", { total: 2 });
+    const batch = { events: [start, r1, r2] };
+    const first = await watch.post("/watch/events", batch);
+    expect(first.json.s.reps).toBe(2);
+    // The reply was lost: the watch sends the same batch again, plus a new rep.
+    const done = ev("rep", { total: 3 });
+    const second = await watch.post("/watch/events", { events: [...batch.events, done] });
+    expect(second.json.ack).toEqual([start.id, r1.id, r2.id, done.id]);
+    expect(second.json.s.phase).toBe("rest");
+    // A late resend of the very first events after the set ended must not start the next set.
+    ctx.clock.t += 130_000;
+    const late = await watch.post("/watch/events", batch);
+    expect(late.json.s.phase).toBe("ready");
+    expect(late.json.s.reps).toBe(0);
+    expect(late.json.s.setNumber).toBe(2);
+  });
+
+  it("applies a batch in sequence order even if sent shuffled", async () => {
+    ctx = await setup();
+    const { watch } = await startWithWatch(ctx);
+    const a = ev("set_started");
+    const b = ev("rep", { total: 2 });
+    const r = await watch.post("/watch/events", { events: [b, a] });
+    expect(r.json.s.reps).toBe(2);
+  });
+
+  it("conflicts when there is no active session, rejects malformed events", async () => {
+    ctx = await setup();
+    const me = ctx.as("a@example.org");
+    const code = (await me.post("/api/pairing-codes")).json.code;
+    const token = (await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } })).json().token;
+    const watch = ctx.watch(token);
+    expect((await watch.get("/watch/state")).status).toBe(409);
+    const w = await me.post("/api/workouts", workout);
+    await me.post("/api/sessions", { workoutId: w.json.id });
+    expect((await watch.post("/watch/events", { events: [{ id: "short", seq: 1, type: "rep", total: 1 }] })).status).toBe(400);
+    expect((await watch.post("/watch/events", { events: [{ ...ev("rep"), total: -1 }] })).status).toBe(400);
+  });
+});
+
+describe("site controls", () => {
+  it("lets the site correct reps, pause, skip the rest and finish", async () => {
+    ctx = await setup();
+    const { me, watch } = await startWithWatch(ctx);
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 })] });
+    expect((await me.post("/api/sessions/active/events", ev("rep_corrected", { total: 1 }))).json.view.reps).toBe(1);
+    expect((await me.post("/api/sessions/active/events", ev("pause"))).json.view.paused).toBe(true);
+    expect((await me.post("/api/sessions/active/events", ev("resume"))).json.view.paused).toBe(false);
+    await me.post("/api/sessions/active/events", ev("set_finished"));
+    expect((await me.get("/api/sessions/active")).json.view.phase).toBe("rest");
+    expect((await me.post("/api/sessions/active/events", ev("rest_skipped"))).json.view.phase).toBe("ready");
+    const fin = await me.post("/api/sessions/active/events", ev("workout_finished"));
+    expect(fin.json.view.phase).toBe("finished");
+    expect((await me.get("/api/sessions/active")).status).toBe(404);
+    const h = (await me.get("/api/sessions/history")).json.sessions;
+    expect(h).toHaveLength(1);
+    expect(h[0].completedSets.length).toBeGreaterThan(0);
+  });
+  it("allows one active session per user", async () => {
+    ctx = await setup();
+    const { me } = await startWithWatch(ctx);
+    const w = (await me.get("/api/workouts")).json.workouts[0];
+    expect((await me.post("/api/sessions", { workoutId: w.id })).status).toBe(409);
+  });
+});
+
+describe("persistence", () => {
+  it("keeps the running session across a restart", async () => {
+    const path = tmpDbPath();
+    ctx = await setup(path);
+    const { watch, token } = await startWithWatch(ctx);
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 3 })] });
+    await ctx.app.close();
+    ctx.db.close();
+
+    ctx = await setup(path, openDb(path));
+    const r = await ctx.watch(token).get("/watch/state");
+    expect(r.status).toBe(200);
+    expect(r.json.s.phase).toBe("rest");
+    expect(r.json.s.restRemainingSec).toBe(120);
+    ctx.clock.t += 125_000;
+    expect((await ctx.watch(token).get("/watch/state")).json.s.phase).toBe("ready");
+  });
+});
+
+describe("two screens", () => {
+  it("every connected screen receives the same state", async () => {
+    ctx = await setup();
+    const { watch, me } = await startWithWatch(ctx);
+    await ctx.app.ready();
+    const open = async () => {
+      const messages: any[] = [];
+      const ws = await ctx.app.injectWS("/api/ws", { headers: { "x-test-user": "a@example.org" } }, {
+        onInit: (w) => w.on("message", (d: Buffer) => messages.push(JSON.parse(d.toString()))),
+      });
+      return { ws, messages };
+    };
+    const s1 = await open();
+    const s2 = await open();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(s1.messages[0].type).toBe("state");
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 })] });
+    await me.post("/api/sessions/active/events", ev("rep_corrected", { total: 1 }));
+    await new Promise((r) => setTimeout(r, 20));
+    const last = (m: any[]) => m[m.length - 1].view;
+    expect(last(s1.messages)).toEqual(last(s2.messages));
+    expect(last(s1.messages).reps).toBe(1);
+    expect(s1.messages.length).toBe(s2.messages.length);
+    s1.ws.terminate();
+    s2.ws.terminate();
+  });
+  it("does not leak another user's state", async () => {
+    ctx = await setup();
+    await startWithWatch(ctx, "a@example.org");
+    await ctx.app.ready();
+    const got: any[] = [];
+    const ws = await ctx.app.injectWS("/api/ws", { headers: { "x-test-user": "b@example.org" } }, {
+      onInit: (w) => w.on("message", (d: Buffer) => got.push(JSON.parse(d.toString()))),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(got).toEqual([{ type: "idle" }]);
+    ws.terminate();
+  });
+});

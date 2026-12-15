@@ -1,0 +1,261 @@
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import {
+  applyEvent,
+  averageHeartRate,
+  createSession,
+  tick,
+  view,
+  type SessionEvent,
+  type SessionState,
+  type SessionView,
+  type Workout,
+} from "@workout/session";
+import type { SiteEvent, WatchEvent } from "@workout/shared";
+import { tx, type DB } from "./db.js";
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+export interface User {
+  id: string;
+  email: string;
+  role: "admin" | "user";
+}
+
+type Row = Record<string, unknown>;
+
+const PAIRING_TTL_MS = 5 * 60_000;
+// No 0/O/1/I/L: the code is read off a screen and typed on a watch.
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  workoutName: string;
+  state: SessionState;
+  status: "active" | "finished";
+  startedAt: number;
+  endedAt: number | null;
+}
+
+export class Service {
+  constructor(
+    readonly db: DB,
+    readonly now: () => number,
+  ) {}
+
+  // ---- users ----
+  ensureUser(email: string, role: "admin" | "user" = "user"): User {
+    const existing = this.db.prepare("SELECT id, email, role FROM users WHERE email = ?").get(email) as Row | undefined;
+    if (existing) return { id: String(existing.id), email, role: existing.role as User["role"] };
+    const id = randomUUID();
+    this.db.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)").run(id, email, role, this.now());
+    return { id, email, role };
+  }
+
+  // ---- workouts ----
+  createWorkout(userId: string, name: string, workout: Workout) {
+    const id = randomUUID();
+    const t = this.now();
+    this.db
+      .prepare("INSERT INTO workouts (id, user_id, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, userId, name, JSON.stringify(workout), t, t);
+    return { id, name, workout };
+  }
+  private workoutRow(userId: string, id: string): Row {
+    const row = this.db.prepare("SELECT * FROM workouts WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
+    if (!row) throw new HttpError(404, "workout_not_found");
+    return row;
+  }
+  getWorkout(userId: string, id: string) {
+    const r = this.workoutRow(userId, id);
+    return { id, name: String(r.name), workout: JSON.parse(String(r.data)) as Workout };
+  }
+  listWorkouts(userId: string) {
+    const rows = this.db.prepare("SELECT id, name, updated_at FROM workouts WHERE user_id = ? ORDER BY updated_at DESC").all(userId) as Row[];
+    return rows.map((r) => ({ id: String(r.id), name: String(r.name), updatedAt: Number(r.updated_at) }));
+  }
+  updateWorkout(userId: string, id: string, name: string, workout: Workout) {
+    this.workoutRow(userId, id);
+    this.db.prepare("UPDATE workouts SET name = ?, data = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(name, JSON.stringify(workout), this.now(), id, userId);
+    return { id, name, workout };
+  }
+  deleteWorkout(userId: string, id: string) {
+    this.workoutRow(userId, id);
+    this.db.prepare("DELETE FROM workouts WHERE id = ? AND user_id = ?").run(id, userId);
+  }
+  duplicateWorkout(userId: string, id: string) {
+    const w = this.getWorkout(userId, id);
+    return this.createWorkout(userId, `${w.name} (copie)`, w.workout);
+  }
+
+  // ---- sessions ----
+  private toRecord(r: Row): SessionRecord {
+    return {
+      id: String(r.id),
+      userId: String(r.user_id),
+      workoutName: String(r.workout_name),
+      state: JSON.parse(String(r.state)) as SessionState,
+      status: r.status as SessionRecord["status"],
+      startedAt: Number(r.started_at),
+      endedAt: r.ended_at === null ? null : Number(r.ended_at),
+    };
+  }
+  activeSession(userId: string): SessionRecord | undefined {
+    const r = this.db.prepare("SELECT * FROM sessions WHERE user_id = ? AND status = 'active'").get(userId) as Row | undefined;
+    return r ? this.toRecord(r) : undefined;
+  }
+  sessionById(id: string): SessionRecord | undefined {
+    const r = this.db.prepare("SELECT * FROM sessions WHERE id = ?").get(id) as Row | undefined;
+    return r ? this.toRecord(r) : undefined;
+  }
+  activeSessions(): SessionRecord[] {
+    return (this.db.prepare("SELECT * FROM sessions WHERE status = 'active'").all() as Row[]).map((r) => this.toRecord(r));
+  }
+  private save(rec: SessionRecord, state: SessionState): SessionRecord {
+    const finished = state.phase === "finished";
+    const endedAt = finished ? (rec.endedAt ?? this.now()) : null;
+    this.db
+      .prepare("UPDATE sessions SET state = ?, revision = ?, status = ?, ended_at = ? WHERE id = ?")
+      .run(JSON.stringify(state), state.revision, finished ? "finished" : "active", endedAt, rec.id);
+    return { ...rec, state, status: finished ? "finished" : "active", endedAt };
+  }
+
+  startSession(userId: string, workoutId: string): SessionRecord {
+    const w = this.getWorkout(userId, workoutId);
+    return tx(this.db, () => {
+      if (this.activeSession(userId)) throw new HttpError(409, "session_already_active");
+      const state = createSession(w.workout);
+      const id = randomUUID();
+      this.db
+        .prepare("INSERT INTO sessions (id, user_id, workout_id, workout_name, state, revision, status, started_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)")
+        .run(id, userId, workoutId, w.name, JSON.stringify(state), state.revision, this.now());
+      return this.sessionById(id) as SessionRecord;
+    });
+  }
+
+  /** Apply time passing (end of rest) and persist it. Returns the record and whether it changed. */
+  tickSession(id: string): { rec: SessionRecord; changed: boolean } | undefined {
+    return tx(this.db, () => {
+      const rec = this.sessionById(id);
+      if (!rec) return undefined;
+      const next = tick(rec.state, this.now());
+      return next === rec.state ? { rec, changed: false } : { rec: this.save(rec, next), changed: true };
+    });
+  }
+
+  /**
+   * Apply events in order. An event id already seen for this session is acknowledged
+   * and skipped, so a resend after a network cut never counts twice.
+   */
+  applyEvents(
+    userId: string,
+    deviceId: string | null,
+    events: (WatchEvent | SiteEvent)[],
+  ): { rec: SessionRecord; ack: string[]; changed: boolean } {
+    return tx(this.db, () => {
+      const start = this.activeSession(userId);
+      if (!start) throw new HttpError(409, "no_active_session");
+      let rec = start;
+      let changed = false;
+      const ack: string[] = [];
+      const ordered = [...events].sort((a, b) => ("seq" in a && "seq" in b ? a.seq - b.seq : 0));
+      const insert = this.db.prepare("INSERT OR IGNORE INTO events (session_id, event_id, device_id, seq, type, received_at) VALUES (?, ?, ?, ?, ?, ?)");
+      for (const ev of ordered) {
+        const seq = "seq" in ev ? ev.seq : 0;
+        const fresh = Number(insert.run(rec.id, ev.id, deviceId, seq, ev.type, this.now()).changes) === 1;
+        ack.push(ev.id);
+        if (!fresh || rec.status !== "active") continue;
+        const { id: _id, ...rest } = ev;
+        const { seq: _seq, ...sessionEvent } = rest as typeof rest & { seq?: number };
+        const next = applyEvent(rec.state, sessionEvent as SessionEvent, this.now());
+        if (next !== rec.state) {
+          rec = this.save(rec, next);
+          changed = true;
+        }
+      }
+      return { rec, ack, changed };
+    });
+  }
+
+  view(rec: SessionRecord): SessionView {
+    return view(rec.state, this.now());
+  }
+
+  history(userId: string) {
+    const rows = this.db.prepare("SELECT * FROM sessions WHERE user_id = ? AND status = 'finished' ORDER BY ended_at DESC LIMIT 100").all(userId) as Row[];
+    return rows.map((r) => {
+      const rec = this.toRecord(r);
+      return {
+        id: rec.id,
+        workoutName: rec.workoutName,
+        startedAt: rec.startedAt,
+        endedAt: rec.endedAt,
+        completedSets: rec.state.completed,
+        heartRateAvg: averageHeartRate(rec.state),
+        heartRateMax: rec.state.heartRate.max,
+      };
+    });
+  }
+
+  // ---- pairing and devices ----
+  createPairingCode(userId: string): { code: string; expiresInSec: number } {
+    const t = this.now();
+    this.db.prepare("DELETE FROM pairing_codes WHERE expires_at < ? OR used_at IS NOT NULL").run(t);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+      try {
+        this.db.prepare("INSERT INTO pairing_codes (code, user_id, expires_at) VALUES (?, ?, ?)").run(code, userId, t + PAIRING_TTL_MS);
+        return { code, expiresInSec: PAIRING_TTL_MS / 1000 };
+      } catch {
+        /* collision: draw again */
+      }
+    }
+    throw new HttpError(500, "code_generation_failed");
+  }
+
+  /** Exchange a one-time code for a device token. The token is only ever returned here. */
+  pair(code: string, name: string): { token: string; deviceId: string } {
+    return tx(this.db, () => {
+      const t = this.now();
+      const row = this.db.prepare("SELECT user_id FROM pairing_codes WHERE code = ? AND used_at IS NULL AND expires_at > ?").get(code.toUpperCase(), t) as Row | undefined;
+      if (!row) throw new HttpError(400, "invalid_code");
+      this.db.prepare("UPDATE pairing_codes SET used_at = ? WHERE code = ?").run(t, code.toUpperCase());
+      const token = randomBytes(32).toString("base64url");
+      const deviceId = randomUUID();
+      this.db
+        .prepare("INSERT INTO devices (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)")
+        .run(deviceId, String(row.user_id), name, sha256(token), t);
+      return { token, deviceId };
+    });
+  }
+
+  deviceByToken(token: string): { id: string; userId: string } | undefined {
+    const r = this.db.prepare("SELECT id, user_id FROM devices WHERE token_hash = ? AND revoked_at IS NULL").get(sha256(token)) as Row | undefined;
+    if (!r) return undefined;
+    this.db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(this.now(), String(r.id));
+    return { id: String(r.id), userId: String(r.user_id) };
+  }
+  listDevices(userId: string) {
+    const rows = this.db.prepare("SELECT id, name, created_at, last_seen_at, revoked_at FROM devices WHERE user_id = ? ORDER BY created_at DESC").all(userId) as Row[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      createdAt: Number(r.created_at),
+      lastSeenAt: r.last_seen_at === null ? null : Number(r.last_seen_at),
+      revoked: r.revoked_at !== null,
+    }));
+  }
+  revokeDevice(userId: string, id: string) {
+    const res = this.db.prepare("UPDATE devices SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL").run(this.now(), id, userId);
+    if (Number(res.changes) === 0) throw new HttpError(404, "device_not_found");
+  }
+}
