@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.sqlite
+data/
+# Connect IQ signing keys and builds
+*.der
+*.pem
+*.key
+*.prg
+*.iq
+bin/
+.DS_Store
