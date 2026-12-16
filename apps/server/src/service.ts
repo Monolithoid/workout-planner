@@ -355,6 +355,31 @@ export class Service {
     });
   }
 
+  /** Heart rate over the session, with the exercises and sets to line it up. Times are seconds since the start. */
+  heartRateDetail(userId: string, id: string) {
+    const rec = this.sessionById(id);
+    if (!rec || rec.userId !== userId) throw new HttpError(404, "session_not_found");
+    const sec = (ms: number) => Math.max(0, Math.round((ms - rec.startedAt) / 1000));
+    const end = rec.endedAt ?? this.now();
+    return {
+      id: rec.id,
+      workoutName: rec.workoutName,
+      startedAt: rec.startedAt,
+      durationSec: sec(end),
+      exercises: rec.state.workout.exercises.map((e) => ({ name: e.name, sets: e.sets.length })),
+      sets: rec.state.completed.map((c) => ({
+        exerciseIndex: c.exerciseIndex,
+        setIndex: c.setIndex,
+        reps: c.reps,
+        targetReps: c.targetReps,
+        loadKg: c.loadKg ?? null,
+        startSec: c.startedAt === undefined ? null : sec(c.startedAt),
+        endSec: c.endedAt === undefined ? null : sec(c.endedAt),
+      })),
+      samples: (rec.state.hrSamples ?? []).map(([t, bpm]) => [sec(t), bpm] as [number, number]),
+    };
+  }
+
   history(userId: string) {
     const rows = this.db.prepare("SELECT * FROM sessions WHERE user_id = ? AND status = 'finished' ORDER BY ended_at DESC LIMIT 100").all(userId) as Row[];
     return rows.map((r) => {

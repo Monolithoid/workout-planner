@@ -32,7 +32,7 @@ describe("set flow", () => {
   it("ends the set on target reps and starts the rest automatically", () => {
     const s = run(createSession(workout), [{ type: "set_started" }, T0], [{ type: "rep", total: 3 }, T0 + 5000]);
     expect(s.phase).toBe("rest");
-    expect(s.completed).toEqual([{ exerciseIndex: 0, setIndex: 0, targetReps: 3, reps: 3, endedBy: "target" }]);
+    expect(s.completed).toEqual([{ exerciseIndex: 0, setIndex: 0, targetReps: 3, reps: 3, endedBy: "target", startedAt: T0, endedAt: T0 + 5000 }]);
     expect(view(s, T0 + 5000).restRemainingSec).toBe(120);
     expect(view(s, T0 + 5000).nextUp).toBe("Dips · série 2/2");
   });
@@ -156,5 +156,18 @@ describe("purity", () => {
     expect(JSON.stringify(s)).toBe(snapshot);
     const restored = JSON.parse(JSON.stringify(next)) as SessionState;
     expect(applyEvent(restored, { type: "rep", total: 1 }, T0).reps).toBe(1);
+  });
+});
+
+describe("heart rate samples and set times", () => {
+  it("keeps one sample every 4 s and the start and end of each set", () => {
+    let s = createSession(workout);
+    s = run(s, [{ type: "set_started" }, T0]);
+    s = run(s, [{ type: "heart_rate", bpm: 100 }, T0 + 1000], [{ type: "heart_rate", bpm: 110 }, T0 + 2000], [{ type: "heart_rate", bpm: 120 }, T0 + 5000]);
+    expect(s.hrSamples).toEqual([[T0 + 1000, 100], [T0 + 5000, 120]]);
+    expect(s.heartRate.count).toBe(3); // the stats still use every value
+    s = run(s, [{ type: "set_finished" }, T0 + 9000]);
+    expect(s.completed[0]).toMatchObject({ startedAt: T0, endedAt: T0 + 9000 });
+    expect(s.setStartedAt).toBeNull();
   });
 });
