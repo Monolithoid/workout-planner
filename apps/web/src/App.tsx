@@ -25,7 +25,7 @@ function Login() {
   const result = new URLSearchParams(location.search).get("login");
   return (
     <div className="login">
-      <img src="/favicon.svg" alt="" width={96} height={96} />
+      <img src="/logo.png" alt="" width={112} height={112} />
       <h1>Workout planner</h1>
       <p>Accès sur invitation.</p>
       <a className="button" href="/auth/login">Se connecter avec Google</a>
@@ -48,7 +48,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <button className="burger" aria-label={menu ? "Masquer le menu" : "Afficher le menu"} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <span /><span /><span />
         </button>
-        <img src="/favicon.svg" alt="" width={28} height={28} />
+        <img src="/logo.png" alt="" width={32} height={32} />
         <strong>{tabs.find(([id]) => id === tab)?.[1]}</strong>
         {active && tab !== "live" && <button className="pill" onClick={() => go("live")}>● En direct</button>}
       </header>
