@@ -3,12 +3,14 @@ import { api, type Device, type HistoryItem, type Me, type Workout, type Workout
 import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
+import { Import, copy } from "./Import";
+import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
 import { LiveScreen } from "./Live";
 import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
-type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin";
-const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"], ["admin", "Administration"]];
+type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import";
+const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["import", "Importer"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"], ["admin", "Administration"]];
 
 /** Signed-out screen, or the app once /api/me answers. */
 export function App() {
@@ -68,6 +70,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
       <main className={tab === "live" ? "wide" : ""}>
         {tab === "workouts" && <Workouts onStarted={() => setTab("live")} />}
         {tab === "homes" && <Homes />}
+        {tab === "import" && <Import />}
         {tab === "live" && <LiveScreen live={live} onClose={() => setTab("workouts")} />}
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
@@ -82,6 +85,7 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
   const [list, setList] = useState<WorkoutSummary[] | null>(null);
   const [editing, setEditing] = useState<Workout | "new" | null>(null);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const load = useCallback(() => void api.workouts().then(setList).catch(() => setError("Impossible de charger les séances.")), []);
   useEffect(load, [load]);
 
@@ -91,6 +95,7 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
     <>
       <div className="row"><h2>Mes séances</h2><button onClick={() => setEditing("new")}>+ Nouvelle séance</button></div>
       {error && <p className="error">{error}</p>}
+      {note && <p className="ok">{note}</p>}
       {list?.length === 0 && <p className="empty">Aucune séance pour l'instant.</p>}
       <ul className="cards">
         {list?.map((w) => (
@@ -100,6 +105,8 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
               <button onClick={() => start(w.id)}>Lancer</button>
               <button className="ghost" onClick={() => void api.workout(w.id).then(setEditing)}>Modifier</button>
               <button className="ghost" onClick={() => void api.duplicate(w.id).then(load)}>Dupliquer</button>
+              <button className="ghost" title="Copier en JSON" onClick={() => void api.workout(w.id).then((x) => copy(JSON.stringify(workoutToDoc(x.name, x.workout), null, 2))).then((ok) => setNote(ok ? `« ${w.name} » copiée en JSON.` : "Copie impossible."))}>JSON</button>
+              <button className="ghost" title="Copier en Markdown" onClick={() => void api.workout(w.id).then((x) => copy(workoutToMarkdown(x.name, x.workout))).then((ok) => setNote(ok ? `« ${w.name} » copiée en Markdown.` : "Copie impossible."))}>Markdown</button>
               <button className="ghost danger" onClick={() => confirm(`Supprimer « ${w.name} » ?`) && void api.remove(w.id).then(load)}>Supprimer</button>
             </span>
           </li>

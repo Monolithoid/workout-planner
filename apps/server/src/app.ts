@@ -12,6 +12,7 @@ import {
 } from "@workout/shared";
 import { z, type ZodTypeAny } from "zod";
 import { registerAuth, type AuthConfig } from "./auth.js";
+import { registerPublicFormat } from "./publicFormat.js";
 import type { DB } from "./db.js";
 import { HttpError, Service, type SessionRecord, type User } from "./service.js";
 
@@ -120,6 +121,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   }
   const authenticateUser = authenticate;
 
+  registerPublicFormat(app);
   app.get("/healthz", async () => ({ ok: true }));
 
   // ---- site API (signed-in user) ----

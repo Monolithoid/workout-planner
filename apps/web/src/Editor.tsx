@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { api, type Workout } from "./api";
-import type { PlannedExercise } from "@workout/session";
+import type { WorkoutBody } from "./api";
+
+type PlannedExercise = WorkoutBody["exercises"][number];
 
 const blankSet = () => ({ reps: 8, restSec: 90 });
 const blankExercise = (): PlannedExercise => ({ name: "", sets: [blankSet()] });
@@ -8,6 +10,12 @@ const blankExercise = (): PlannedExercise => ({ name: "", sets: [blankSet()] });
 export function Editor({ initial, onDone }: { initial: Workout | null; onDone: () => void }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [exercises, setExercises] = useState<PlannedExercise[]>(initial?.workout.exercises ?? [blankExercise()]);
+  const [head, setHead] = useState({
+    subtitle: initial?.workout.subtitle ?? "",
+    objective: initial?.workout.objective ?? "",
+    durationMin: initial?.workout.durationMin ? String(initial.workout.durationMin) : "",
+    notes: initial?.workout.notes ?? "",
+  });
   const [error, setError] = useState("");
 
   const patchEx = (i: number, fn: (e: PlannedExercise) => PlannedExercise) =>
@@ -15,7 +23,14 @@ export function Editor({ initial, onDone }: { initial: Workout | null; onDone: (
 
   const save = async () => {
     setError("");
-    const input = { name: name.trim(), workout: { exercises: exercises.map((e) => ({ ...e, name: e.name.trim() })) } };
+    const workout: WorkoutBody = {
+      ...(head.subtitle.trim() ? { subtitle: head.subtitle.trim() } : {}),
+      ...(head.objective.trim() ? { objective: head.objective.trim() } : {}),
+      ...(Number(head.durationMin) > 0 ? { durationMin: Math.round(Number(head.durationMin)) } : {}),
+      ...(head.notes.trim() ? { notes: head.notes.trim() } : {}),
+      exercises: exercises.map((e) => ({ ...e, name: e.name.trim() })),
+    };
+    const input = { name: name.trim(), workout };
     try {
       if (initial) await api.update(initial.id, input);
       else await api.create(input);
@@ -28,6 +43,12 @@ export function Editor({ initial, onDone }: { initial: Workout | null; onDone: (
   return (
     <div className="editor">
       <label>Nom de la séance<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Dips, pull-over, écartés" /></label>
+      <div className="row">
+        <label>Sous-titre<input value={head.subtitle} onChange={(e) => setHead({ ...head, subtitle: e.target.value })} /></label>
+        <label>Objectif<input value={head.objective} onChange={(e) => setHead({ ...head, objective: e.target.value })} /></label>
+        <label>Durée (min)<input type="number" min={1} value={head.durationMin} onChange={(e) => setHead({ ...head, durationMin: e.target.value })} /></label>
+      </div>
+      <label>Notes de la séance<textarea rows={2} value={head.notes} onChange={(e) => setHead({ ...head, notes: e.target.value })} /></label>
       {exercises.map((ex, i) => (
         <fieldset key={i}>
           <legend>Exercice {i + 1}</legend>
@@ -36,6 +57,7 @@ export function Editor({ initial, onDone }: { initial: Workout | null; onDone: (
             <button className="ghost" disabled={i === 0} onClick={() => setExercises((xs) => { const c = [...xs]; [c[i - 1], c[i]] = [c[i]!, c[i - 1]!]; return c; })}>↑</button>
             <button className="ghost danger" disabled={exercises.length === 1} onClick={() => setExercises((xs) => xs.filter((_, j) => j !== i))}>Supprimer</button>
           </div>
+          <input value={ex.notes ?? ""} onChange={(e) => patchEx(i, (x) => { const { notes: _d, ...rest } = x; return e.target.value ? { ...rest, notes: e.target.value } : rest; })} placeholder="Consignes de l'exercice (optionnel)" />
           <table>
             <thead><tr><th>Série</th><th>Reps</th><th>Charge (kg)</th><th>Repos (s)</th><th>Note</th><th /></tr></thead>
             <tbody>

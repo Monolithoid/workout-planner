@@ -38,7 +38,7 @@ const staticDir = resolve(process.env.STATIC_DIR ?? "../web/dist");
 if (existsSync(staticDir)) {
   await app.register(fastifyStatic, { root: staticDir });
   app.setNotFoundHandler((req, reply) => {
-    if (req.method === "GET" && !req.url.startsWith("/api") && !req.url.startsWith("/watch")) return reply.sendFile("index.html");
+    if (req.method === "GET" && !req.url.startsWith("/api") && !req.url.startsWith("/watch") && !req.url.startsWith("/format")) return reply.sendFile("index.html");
     return reply.status(404).send({ error: "not_found" });
   });
 }
