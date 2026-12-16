@@ -89,3 +89,10 @@ textarea { width:100%; background:var(--card); color:var(--fg); border:1px solid
 .live > * { min-width:0; }
 .phase-rest .huge { font-size:clamp(4rem, min(34vw, 36vh), 24rem); }
 @media (orientation:landscape) and (max-height:520px) { .phase-rest .huge { font-size:min(44vh, 24vw); } }
+.dialog-wrap { z-index:100; align-items:center; justify-content:center; padding:1rem; }
+.dialog { background:var(--card); border:1px solid var(--line); border-radius:1rem; padding:1.2rem; width:min(26rem, 100%); }
+.dialog p { margin:.2rem 0 1rem; font-size:1.15rem; }
+.dialog input { width:100%; box-sizing:border-box; margin-bottom:1rem; }
+.dialog-actions { display:flex; gap:.6rem; justify-content:flex-end; }
+.dialog-actions button { min-height:3rem; min-width:6rem; }
+button.danger-fill { background:var(--bad); color:#fff; }

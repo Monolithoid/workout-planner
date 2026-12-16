@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlannedExercise } from "@workout/session";
 import { api, fmtDuration } from "./api";
+import { confirmDialog } from "./Dialog";
 import { useCountdown, type Live } from "./live";
 
 /** Keep the screen on while a session is shown (phone propped up, TV). */
@@ -120,7 +121,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
             )}
             {v.phase === "rest" && <button className="main" onClick={() => send({ type: "rest_skipped" })}>Passer le repos</button>}
             <button className="ghost" onClick={() => send({ type: v.paused ? "resume" : "pause" })}>{v.paused ? "Reprendre" : "Pause"}</button>
-            <button className="ghost danger" onClick={() => confirm("Terminer la séance ?") && send({ type: "workout_finished" })}>Arrêter</button>
+            <button className="ghost danger" onClick={() => void confirmDialog("Terminer la séance ?", { okLabel: "Terminer", danger: true }).then((yes) => yes && send({ type: "workout_finished" }))}>Arrêter</button>
           </div>
         </>
       )}
