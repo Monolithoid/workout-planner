@@ -2,6 +2,8 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import {
+  homeInputSchema,
+  memberInputSchema,
   pairRequestSchema,
   siteEventSchema,
   startSessionSchema,
@@ -126,6 +128,29 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       api.post<{ Params: { id: string } }>("/workouts/:id/duplicate", async (req, reply) =>
         reply.status(201).send(service.duplicateWorkout(uid(req), req.params.id)),
       );
+
+      api.get("/homes", async (req) => ({ homes: service.listHomes(uid(req)) }));
+      api.post("/homes", async (req, reply) => {
+        const b = parse(homeInputSchema, req.body);
+        return reply.status(201).send(service.createHome(uid(req), b.name, b.equipment));
+      });
+      api.get<{ Params: { id: string } }>("/homes/:id", async (req) => service.getHome(uid(req), req.params.id));
+      api.put<{ Params: { id: string } }>("/homes/:id", async (req) => {
+        const b = parse(homeInputSchema, req.body);
+        return service.updateHome(uid(req), req.params.id, b.name, b.equipment);
+      });
+      api.delete<{ Params: { id: string } }>("/homes/:id", async (req, reply) => {
+        service.deleteHome(uid(req), req.params.id);
+        return reply.status(204).send();
+      });
+      api.post<{ Params: { id: string } }>("/homes/:id/members", async (req) => {
+        const b = parse(memberInputSchema, req.body);
+        return service.addMember(uid(req), req.params.id, b.email);
+      });
+      api.delete<{ Params: { id: string; userId: string } }>("/homes/:id/members/:userId", async (req, reply) => {
+        service.removeMember(uid(req), req.params.id, req.params.userId);
+        return reply.status(204).send();
+      });
 
       api.post("/sessions", async (req, reply) => {
         const { workoutId } = parse(startSessionSchema, req.body);

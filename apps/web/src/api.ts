@@ -1,4 +1,4 @@
-import type { WorkoutInput } from "@workout/shared";
+import type { Equipment, HomeInput, WorkoutInput } from "@workout/shared";
 import type { PlannedExercise, SessionView } from "@workout/session";
 
 export interface WorkoutSummary { id: string; name: string; updatedAt: number }
@@ -9,6 +9,9 @@ export interface HistoryItem {
   heartRateAvg: number | null; heartRateMax: number | null;
 }
 export interface Device { id: string; name: string; createdAt: number; lastSeenAt: number | null; revoked: boolean }
+
+export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }
+export interface Home { id: string; name: string; role: "owner" | "member"; ownerEmail: string; members: { userId: string; email: string }[]; equipment: Equipment }
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
@@ -36,6 +39,13 @@ export const api = {
   start: (workoutId: string) => call<{ id: string; view: SessionView }>("POST", "/api/sessions", { workoutId }),
   event: (e: Record<string, unknown>) =>
     call<{ id: string; view: SessionView }>("POST", "/api/sessions/active/events", { id: newId(), ...e }),
+  homes: () => call<{ homes: HomeSummary[] }>("GET", "/api/homes").then((r) => r.homes),
+  home: (id: string) => call<Home>("GET", `/api/homes/${id}`),
+  createHome: (h: HomeInput) => call<Home>("POST", "/api/homes", h),
+  updateHome: (id: string, h: HomeInput) => call<Home>("PUT", `/api/homes/${id}`, h),
+  deleteHome: (id: string) => call<void>("DELETE", `/api/homes/${id}`),
+  addMember: (id: string, email: string) => call<Home>("POST", `/api/homes/${id}/members`, { email }),
+  removeMember: (id: string, userId: string) => call<void>("DELETE", `/api/homes/${id}/members/${userId}`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),

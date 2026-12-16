@@ -10,7 +10,7 @@ import {
   type SessionView,
   type Workout,
 } from "@workout/session";
-import type { SiteEvent, WatchEvent } from "@workout/shared";
+import type { Equipment, SiteEvent, WatchEvent } from "@workout/shared";
 import { tx, type DB } from "./db.js";
 
 export class HttpError extends Error {
@@ -59,6 +59,78 @@ export class Service {
     const id = randomUUID();
     this.db.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)").run(id, email, role, this.now());
     return { id, email, role };
+  }
+
+  // ---- homes: equipment belongs to a home; owner and members can use and edit it ----
+  private homeRow(userId: string, id: string): { row: Row; role: "owner" | "member" } {
+    const row = this.db.prepare("SELECT * FROM homes WHERE id = ?").get(id) as Row | undefined;
+    if (row) {
+      if (row.owner_id === userId) return { row, role: "owner" };
+      const m = this.db.prepare("SELECT 1 AS x FROM home_members WHERE home_id = ? AND user_id = ?").get(id, userId);
+      if (m) return { row, role: "member" };
+    }
+    // Same answer whether it does not exist or is not yours.
+    throw new HttpError(404, "home_not_found");
+  }
+  createHome(userId: string, name: string, equipment: Equipment) {
+    const id = randomUUID();
+    const t = this.now();
+    this.db.prepare("INSERT INTO homes (id, owner_id, name, equipment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, userId, name, JSON.stringify(equipment), t, t);
+    return this.getHome(userId, id);
+  }
+  listHomes(userId: string) {
+    const rows = this.db
+      .prepare(
+        `SELECT h.id, h.name, h.owner_id, h.updated_at FROM homes h
+         WHERE h.owner_id = ? OR EXISTS (SELECT 1 FROM home_members m WHERE m.home_id = h.id AND m.user_id = ?)
+         ORDER BY h.owner_id = ? DESC, h.name`,
+      )
+      .all(userId, userId, userId) as Row[];
+    return rows.map((r) => ({ id: String(r.id), name: String(r.name), role: r.owner_id === userId ? "owner" : "member", updatedAt: Number(r.updated_at) }));
+  }
+  getHome(userId: string, id: string) {
+    const { row, role } = this.homeRow(userId, id);
+    const owner = this.db.prepare("SELECT email FROM users WHERE id = ?").get(String(row.owner_id)) as Row;
+    const members = this.db
+      .prepare("SELECT u.id, u.email FROM home_members m JOIN users u ON u.id = m.user_id WHERE m.home_id = ? ORDER BY u.email")
+      .all(id) as Row[];
+    return {
+      id,
+      name: String(row.name),
+      role,
+      ownerEmail: String(owner.email),
+      members: members.map((m) => ({ userId: String(m.id), email: String(m.email) })),
+      equipment: JSON.parse(String(row.equipment)) as Equipment,
+    };
+  }
+  /** Members can edit the equipment; only the owner renames. */
+  updateHome(userId: string, id: string, name: string, equipment: Equipment) {
+    const { row, role } = this.homeRow(userId, id);
+    if (role !== "owner" && name !== String(row.name)) throw new HttpError(403, "owner_only");
+    this.db.prepare("UPDATE homes SET name = ?, equipment = ?, updated_at = ? WHERE id = ?").run(name, JSON.stringify(equipment), this.now(), id);
+    return this.getHome(userId, id);
+  }
+  deleteHome(userId: string, id: string) {
+    const { role } = this.homeRow(userId, id);
+    if (role !== "owner") throw new HttpError(403, "owner_only");
+    this.db.prepare("DELETE FROM home_members WHERE home_id = ?").run(id);
+    this.db.prepare("DELETE FROM homes WHERE id = ?").run(id);
+  }
+  /** Share with someone who already has an account (the guest list decides who does). */
+  addMember(userId: string, homeId: string, email: string) {
+    const { role } = this.homeRow(userId, homeId);
+    if (role !== "owner") throw new HttpError(403, "owner_only");
+    const u = this.db.prepare("SELECT id FROM users WHERE email = ?").get(email.toLowerCase()) as Row | undefined;
+    if (!u) throw new HttpError(404, "unknown_user");
+    if (String(u.id) === userId) throw new HttpError(400, "already_owner");
+    this.db.prepare("INSERT OR IGNORE INTO home_members (home_id, user_id, added_at) VALUES (?, ?, ?)").run(homeId, String(u.id), this.now());
+    return this.getHome(userId, homeId);
+  }
+  /** The owner removes anyone; a member can remove themselves (leave). */
+  removeMember(userId: string, homeId: string, memberId: string) {
+    const { role } = this.homeRow(userId, homeId);
+    if (role !== "owner" && memberId !== userId) throw new HttpError(403, "owner_only");
+    this.db.prepare("DELETE FROM home_members WHERE home_id = ? AND user_id = ?").run(homeId, memberId);
   }
 
   // ---- workouts ----
