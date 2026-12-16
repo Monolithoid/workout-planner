@@ -146,12 +146,9 @@ class Client {
                 message = "Aucune seance sur le site";
                 return;
             }
-            var menu = new WatchUi.Menu2({ :title => "Seance" });
-            for (var i = 0; i < list.size(); i += 1) {
-                menu.addItem(new WatchUi.MenuItem(list[i]["n"], null, list[i]["id"], {}));
-            }
+            var view = new WorkoutListView(list);
             _listOpen = true;
-            WatchUi.pushView(menu, new ListDelegate(self), WatchUi.SLIDE_UP);
+            WatchUi.pushView(view, new WorkoutListDelegate(view, self), WatchUi.SLIDE_UP);
         } else {
             failed(code);
         }

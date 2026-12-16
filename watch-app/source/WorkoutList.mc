@@ -1,0 +1,173 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+
+// Scrollable list of workouts as rounded cards (round icon, name, summary), like a Garmin glance.
+// Coordinates are for a 454 px screen (see Keypad.mc, `sc`).
+const CARD_X = 24;
+const CARD_W = 430;
+const CARD_H = 110;
+const CARD_STEP = 122;
+const LIST_TOP = 70;
+const CARD_BG = [0x3A1E24, 0x1B2F45, 0x1E3A2A, 0x33244A];
+const ICON_BG = [0x55303A, 0x2A4766, 0x2C5A42, 0x4C3A70];
+const ICON_FG = [0xE0485A, 0x3C8CE0, 0x3CC08A, 0x9A7CF0];
+
+class WorkoutListView extends WatchUi.View {
+    var offset = 0;  // scroll, in reference pixels
+    private var _items;
+
+    function initialize(items) {
+        View.initialize();
+        _items = items;
+    }
+
+    function maxOffset() as Number {
+        var m = _items.size() * CARD_STEP - (REF - LIST_TOP) + 24;
+        return (m > 0) ? m : 0;
+    }
+
+    function scrollBy(d as Number) as Void {
+        offset += d;
+        if (offset < 0) { offset = 0; }
+        if (offset > maxOffset()) { offset = maxOffset(); }
+        WatchUi.requestUpdate();
+    }
+
+    // Index of the card under a point (reference coordinates), or -1.
+    function cardAt(y as Number) as Number {
+        if (y < LIST_TOP) { return -1; }
+        var rel = y - LIST_TOP + offset;
+        var i = rel / CARD_STEP;
+        return (rel % CARD_STEP < CARD_H && i < _items.size()) ? i : -1;
+    }
+
+    function idOf(i as Number) {
+        return _items[i]["id"];
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        for (var i = 0; i < _items.size(); i += 1) {
+            var top = LIST_TOP + i * CARD_STEP - offset;
+            if (top + CARD_H < 0 || top > REF) { continue; }
+            var c = i % 4;
+            var x = sc(CARD_X, w);
+            var y = sc(top, h);
+            dc.setColor(CARD_BG[c], Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(x, y, sc(CARD_W, w), sc(CARD_H, h), sc(CARD_H / 2, w));
+
+            // Round icon with a small dumbbell.
+            var ix = sc(CARD_X + 58, w);
+            var iy = sc(top + CARD_H / 2, h);
+            dc.setColor(ICON_BG[c], Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(ix, iy, sc(40, w));
+            dc.setColor(ICON_FG[c], Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(ix - sc(18, w), iy - sc(3, h), sc(36, w), sc(6, h));
+            dc.fillRoundedRectangle(ix - sc(24, w), iy - sc(15, h), sc(9, w), sc(30, h), sc(3, w));
+            dc.fillRoundedRectangle(ix + sc(15, w), iy - sc(15, h), sc(9, w), sc(30, h), sc(3, w));
+
+            var tx = sc(CARD_X + 116, w);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(tx, sc(top + 38, h), Graphics.FONT_SMALL, fit(dc, _items[i]["n"], sc(270, w)),
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            var sub = summary(_items[i]);
+            if (sub != null) {
+                dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(tx, sc(top + 78, h), Graphics.FONT_XTINY, sub,
+                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+        }
+
+        // Fixed title over the cards that scroll up.
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.fillRectangle(0, 0, w, sc(LIST_TOP - 6, h));
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, sc(36, h), Graphics.FONT_XTINY, "Seances", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function summary(item) {
+        if (item["e"] == null || item["s"] == null) { return null; }
+        return item["e"].toString() + " exos · " + item["s"].toString() + " series";
+    }
+
+    // Cut a name that is too wide and end it with "...".
+    private function fit(dc as Dc, text, maxWidth as Number) {
+        var s = text;
+        while (s.length() > 1 && dc.getTextWidthInPixels(s, Graphics.FONT_SMALL) > maxWidth) {
+            s = s.substring(0, s.length() - 1);
+            if (dc.getTextWidthInPixels(s + "...", Graphics.FONT_SMALL) <= maxWidth) {
+                return s + "...";
+            }
+        }
+        return s;
+    }
+}
+
+class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
+    private var _view as WorkoutListView;
+    private var _client as Client;
+    private var _lastY = 0;
+
+    function initialize(view as WorkoutListView, client as Client) {
+        BehaviorDelegate.initialize();
+        _view = view;
+        _client = client;
+    }
+
+    // Finger drag scrolls the list.
+    function onDrag(evt as WatchUi.DragEvent) as Boolean {
+        var y = evt.getCoordinates()[1];
+        if (evt.getType() == WatchUi.DRAG_TYPE_CONTINUE) {
+            _view.scrollBy((_lastY - y) * REF / System.getDeviceSettings().screenHeight);
+        }
+        _lastY = y;
+        return true;
+    }
+
+    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
+        return true;  // handled by onDrag; do not let a swipe close the list
+    }
+
+    // UP / DOWN buttons: one card at a time.
+    function onNextPage() as Boolean {
+        _view.scrollBy(CARD_STEP);
+        return true;
+    }
+
+    function onPreviousPage() as Boolean {
+        _view.scrollBy(-CARD_STEP);
+        return true;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        var y = evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight;
+        choose(_view.cardAt(y));
+        return true;
+    }
+
+    // START button: the card in the middle of the screen.
+    function onSelect() as Boolean {
+        choose(_view.cardAt(REF / 2));
+        return true;
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        _client.listClosed(null);
+        return true;
+    }
+
+    private function choose(i as Number) as Void {
+        if (i >= 0) {
+            var id = _view.idOf(i);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            _client.listClosed(id);
+        }
+    }
+}

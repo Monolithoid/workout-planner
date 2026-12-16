@@ -80,7 +80,7 @@ describe("watch protocol", () => {
     const token = (await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } })).json().token as string;
     const watch = ctx.watch(token);
     expect((await watch.get("/watch/state")).status).toBe(409);
-    expect((await watch.get("/watch/workouts")).json).toEqual({ w: [{ id: w.json.id, n: "Test" }] });
+    expect((await watch.get("/watch/workouts")).json).toEqual({ w: [{ id: w.json.id, n: "Test", e: 2, s: 3 }] });
     const started = await watch.post("/watch/start", { workoutId: w.json.id });
     expect(started.status).toBe(200);
     expect(started.json.s.phase).toBe("ready");
