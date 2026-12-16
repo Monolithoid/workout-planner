@@ -1,0 +1,250 @@
+import Toybox.Application;
+import Toybox.Communications;
+import Toybox.Lang;
+import Toybox.PersistedContent;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+// Talks to the server (docs/protocole-montre.md). The server is authoritative: the watch
+// shows the last state received and sends events. Events stay queued, with their ids,
+// until the server acknowledges them, so a network cut never loses or doubles a rep.
+class Client {
+    var state = null;       // last "s" object received
+    var message = null;     // short status for the screen
+    var localReps = 0;      // shown while events are still queued
+    var restEnd = 0;        // epoch seconds when the rest ends
+
+    private var _token = null;
+    private var _seq = 0;
+    private var _idPrefix = "";
+    private var _queue = [];
+    private var _busy = false;
+    private var _timer = null;
+    private var _ticks = 0;
+
+    function start() {
+        _token = Application.Storage.getValue("token");
+        var seq = Application.Storage.getValue("seq");
+        _seq = (seq != null) ? seq : 0;
+        _idPrefix = Time.now().value().toString();
+        _timer = new Timer.Timer();
+        _timer.start(method(:onTick), 1000, true);
+        poll();
+    }
+
+    function stop() {
+        if (_timer != null) {
+            _timer.stop();
+        }
+    }
+
+    function settingsChanged() {
+        // A new pairing code means: pair again.
+        _token = null;
+        Application.Storage.deleteValue("token");
+        state = null;
+        poll();
+    }
+
+    function onTick() as Void {
+        _ticks += 1;
+        if (_ticks % 3 == 0) {
+            poll();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function restRemaining() as Number {
+        var left = restEnd - Time.now().value();
+        return (left > 0) ? left : 0;
+    }
+
+    // ---- user actions ----
+
+    function primary() as Void {
+        if (state == null) {
+            return;
+        }
+        var phase = state["phase"];
+        if (phase.equals("ready")) {
+            push("set_started", null);
+        } else if (phase.equals("set")) {
+            localReps += 1;
+            push("rep", localReps);
+        } else if (phase.equals("rest")) {
+            push("rest_skipped", null);
+        }
+    }
+
+    function endSet() as Void {
+        if (state != null && state["phase"].equals("set")) {
+            push("set_finished", null);
+        }
+    }
+
+    // ---- events ----
+
+    private function push(type, total) {
+        _seq += 1;
+        Application.Storage.setValue("seq", _seq);
+        var e = { "id" => _idPrefix + "-" + _seq.toString(), "seq" => _seq, "type" => type };
+        if (total != null) {
+            e["total"] = total;
+        }
+        _queue.add(e);
+        send();
+    }
+
+    private function send() {
+        if (_busy || _token == null || _queue.size() == 0) {
+            return;
+        }
+        var n = (_queue.size() > 50) ? 50 : _queue.size();
+        _busy = true;
+        call("/watch/events", { "events" => _queue.slice(0, n) }, method(:onSent));
+    }
+
+    function onSent(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        _busy = false;
+        if (code == 200 && data instanceof Dictionary) {
+            var ack = data["ack"];
+            var rest = [];
+            for (var i = 0; i < _queue.size(); i += 1) {
+                if (ack.indexOf(_queue[i]["id"]) < 0) {
+                    rest.add(_queue[i]);
+                }
+            }
+            _queue = rest;
+            apply(data["s"]);
+            message = null;
+        } else if (code == 400) {
+            _queue = [];  // malformed batch: drop it
+        } else {
+            failed(code);
+        }
+        send();
+    }
+
+    // ---- polling and pairing ----
+
+    private function poll() {
+        if (_busy) {
+            return;
+        }
+        if (_token == null) {
+            pair();
+        } else if (_queue.size() > 0) {
+            send();
+        } else {
+            _busy = true;
+            call("/watch/state", null, method(:onState));
+        }
+    }
+
+    function onState(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        _busy = false;
+        if (code == 200 && data instanceof Dictionary) {
+            apply(data["s"]);
+            message = null;
+        } else {
+            failed(code);
+        }
+    }
+
+    private function pair() {
+        var code = Application.Properties.getValue("pairingCode");
+        if (url("") == null || code == null || code.equals("")) {
+            message = "Reglages: adresse et code";
+            return;
+        }
+        _busy = true;
+        message = "Appairage...";
+        Communications.makeWebRequest(
+            url("/watch/pair"),
+            { "code" => code, "name" => "Venu 3" },
+            {
+                :method => Communications.HTTP_REQUEST_METHOD_POST,
+                :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
+                :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+            },
+            method(:onPair)
+        );
+    }
+
+    function onPair(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        _busy = false;
+        if (code == 200 && data instanceof Dictionary && data["token"] != null) {
+            _token = data["token"];
+            Application.Storage.setValue("token", _token);
+            message = null;
+            poll();
+        } else if (code == 400) {
+            message = "Code refuse";
+        } else {
+            message = "Hors ligne";
+        }
+    }
+
+    // ---- helpers ----
+
+    private function failed(code) {
+        if (code == 401) {
+            _token = null;
+            Application.Storage.deleteValue("token");
+            message = "Appairage requis";
+        } else if (code == 409) {
+            state = null;
+            _queue = [];
+            message = "Lancer la seance sur le site";
+        } else {
+            message = "Hors ligne";
+        }
+    }
+
+    // Ignore a state older than the one we hold; keep our own rep count while events wait.
+    private function apply(s) {
+        if (!(s instanceof Dictionary)) {
+            return;
+        }
+        if (state != null && s["revision"] < state["revision"]) {
+            return;
+        }
+        state = s;
+        if (_queue.size() == 0) {
+            localReps = s["reps"];
+        }
+        if (s["phase"].equals("rest")) {
+            restEnd = Time.now().value() + s["restRemainingSec"];
+        }
+    }
+
+    private function url(path) {
+        var base = Application.Properties.getValue("serverUrl");
+        if (base == null || base.equals("")) {
+            return null;
+        }
+        return base + path;
+    }
+
+    private function call(path, body, callback) {
+        var u = url(path);
+        if (u == null) {
+            _busy = false;
+            message = "Reglages: adresse et code";
+            return;
+        }
+        var headers = { "Authorization" => "Bearer " + _token };
+        var method = Communications.HTTP_REQUEST_METHOD_GET;
+        if (body != null) {
+            headers["Content-Type"] = Communications.REQUEST_CONTENT_TYPE_JSON;
+            method = Communications.HTTP_REQUEST_METHOD_POST;
+        }
+        Communications.makeWebRequest(u, body, {
+            :method => method,
+            :headers => headers,
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, callback);
+    }
+}

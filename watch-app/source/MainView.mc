@@ -1,0 +1,63 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class MainView extends WatchUi.View {
+    private var _client as Client;
+
+    function initialize(client as Client) {
+        View.initialize();
+        _client = client;
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var s = _client.state;
+        if (s == null) {
+            var m = (_client.message != null) ? _client.message : "...";
+            text(dc, cx, h / 2, Graphics.FONT_SMALL, m, Graphics.COLOR_WHITE);
+            return;
+        }
+
+        var phase = s["phase"];
+        text(dc, cx, h * 14 / 100, Graphics.FONT_SMALL,
+            s["exerciseName"] + " " + s["exerciseNumber"] + "/" + s["exerciseCount"], Graphics.COLOR_LT_GRAY);
+        text(dc, cx, h * 27 / 100, Graphics.FONT_SMALL,
+            "Serie " + s["setNumber"] + "/" + s["setCount"], Graphics.COLOR_WHITE);
+
+        var big = "";
+        var hint = "";
+        if (phase.equals("rest")) {
+            var t = _client.restRemaining();
+            big = (t / 60).toString() + ":" + (t % 60).format("%02d");
+            hint = "Appui : passer le repos";
+        } else if (phase.equals("finished")) {
+            big = "Fini";
+        } else {
+            big = _client.localReps.toString() + "/" + s["targetReps"];
+            hint = phase.equals("set") ? "Appui : +1 rep" : "Appui : demarrer";
+        }
+        text(dc, cx, h / 2, phase.equals("finished") ? Graphics.FONT_LARGE : Graphics.FONT_NUMBER_HOT, big, Graphics.COLOR_WHITE);
+
+        if (s["paused"]) {
+            hint = "PAUSE (site)";
+        }
+        text(dc, cx, h * 72 / 100, Graphics.FONT_XTINY, hint, Graphics.COLOR_GREEN);
+
+        var bottom = (_client.message != null) ? _client.message : s["nextUp"];
+        if (bottom != null) {
+            text(dc, cx, h * 84 / 100, Graphics.FONT_XTINY, bottom,
+                (_client.message != null) ? Graphics.COLOR_ORANGE : Graphics.COLOR_LT_GRAY);
+        }
+    }
+
+    private function text(dc as Dc, x as Number, y as Number, font, str, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, font, str, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
