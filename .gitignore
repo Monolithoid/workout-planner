@@ -17,3 +17,7 @@ data/
 *.iq
 bin/
 .DS_Store
+
+# Local build settings (server address): never commit
+watch-app/local.jungle
+watch-app/local-resources/
