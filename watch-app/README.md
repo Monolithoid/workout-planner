@@ -4,7 +4,7 @@ Connect IQ app (Monkey C) for the Garmin Venu 3. It talks to the server through 
 protocol described in `docs/protocole-montre.md`.
 
 Current scope: pairing by numeric code, choosing and starting a workout, current set / reps /
-rest displayed, +1 rep, end of set, skip rest, pause, reps correction, end of workout. Events stay queued with their ids until the server
+rest displayed, reps counted by the wrist accelerometer (`Detector.mc`, thresholds are first guesses to tune on real sets), a confirm-or-correct screen at the end of every set (START, or the target reached), skip rest, pause, reps correction, end of workout. Events stay queued with their ids until the server
 acknowledges them, so a network cut never loses or doubles a rep. Not done yet: heart rate,
 loading the whole program for offline use.
 

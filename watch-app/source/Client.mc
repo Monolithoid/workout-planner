@@ -25,6 +25,8 @@ class Client {
     private var _ticks = 0;
     private var _listOpen = false;       // workout list on screen
     private var _listDismissed = false;  // user closed it: do not reopen on its own
+    private var _detector = null;        // counts reps from the accelerometer during a set
+    private var _confirming = false;     // end-of-set confirmation on screen
 
     function start() {
         _token = Application.Storage.getValue("token");
@@ -33,10 +35,14 @@ class Client {
         _idPrefix = Time.now().value().toString();
         _timer = new Timer.Timer();
         _timer.start(method(:onTick), 1000, true);
+        _detector = new Detector(method(:onDetectedRep));
         poll();
     }
 
     function stop() {
+        if (_detector != null) {
+            _detector.stop();
+        }
         if (_timer != null) {
             _timer.stop();
         }
@@ -82,8 +88,7 @@ class Client {
         } else if (phase.equals("ready")) {
             push("set_started", null);
         } else if (phase.equals("set")) {
-            localReps += 1;
-            push("rep", localReps);
+            askConfirm();
         } else if (phase.equals("rest")) {
             push("rest_skipped", null);
         }
@@ -91,7 +96,53 @@ class Client {
 
     function endSet() as Void {
         if (state != null && state["phase"].equals("set")) {
+            askConfirm();
+        }
+    }
+
+    // ---- rep detection and end-of-set confirmation ----
+
+    // A rep seen by the accelerometer. The last rep of the target is not sent: the user
+    // confirms the set first, because the server ends the set as soon as the target is reached.
+    function onDetectedRep() as Void {
+        if (_confirming || state == null || !state["phase"].equals("set") || state["paused"]) {
+            return;
+        }
+        localReps += 1;
+        if (localReps >= state["targetReps"]) {
+            askConfirm();
+        } else {
+            push("rep", localReps);
+        }
+        WatchUi.requestUpdate();
+    }
+
+    private function askConfirm() as Void {
+        if (_confirming) {
+            return;
+        }
+        _confirming = true;
+        _detector.stop();
+        var v = new ConfirmView(localReps, state["targetReps"]);
+        WatchUi.pushView(v, new ConfirmDelegate(v, self), WatchUi.SLIDE_UP);
+    }
+
+    // Confirmed (possibly corrected) count: the set ends with exactly this many reps.
+    function confirmSet(count as Number) as Void {
+        _confirming = false;
+        localReps = count;
+        push("rep_corrected", count);
+        if (count < state["targetReps"]) {
             push("set_finished", null);
+        }
+    }
+
+    // The confirmation was cancelled: the set goes on from the count shown.
+    function resumeSet(count as Number) as Void {
+        _confirming = false;
+        localReps = count;
+        if (state != null && state["phase"].equals("set")) {
+            _detector.start();
         }
     }
 
@@ -307,8 +358,13 @@ class Client {
             return;
         }
         state = s;
-        if (_queue.size() == 0) {
+        if (_queue.size() == 0 && !_confirming) {
             localReps = s["reps"];
+        }
+        if (s["phase"].equals("set") && !s["paused"] && !_confirming) {
+            _detector.start();
+        } else if (!_confirming) {
+            _detector.stop();
         }
         if (s["phase"].equals("rest")) {
             restEnd = Time.now().value() + s["restRemainingSec"];
