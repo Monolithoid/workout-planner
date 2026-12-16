@@ -4,3 +4,6 @@ services:
   app:
     ports:
       - "3000:3000"
+    volumes:
+      # Same container folder as docker-compose.yml, so this replaces the server path.
+      - ./data:/data

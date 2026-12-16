@@ -17,6 +17,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
       TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:
-      # Absolute folder of the host that keeps the database. It must exist and be writable by uid 1000
-      # (`chown 1000:1000 <folder>`). Required: no Docker-managed volume is created.
-      - ${DATA_PATH:?set DATA_PATH}:/data
+      # Folder of the server that keeps the database. It must exist and be writable by uid 1000
+      # (`chown 1000:1000 /opt/workout/data`). Written in full: Coolify refuses variables in volumes.
+      # For a local run, docker-compose.override.yml uses ./data instead.
+      - /opt/workout/data:/data
