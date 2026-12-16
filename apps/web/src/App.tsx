@@ -6,30 +6,40 @@ import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
 type Tab = "workouts" | "live" | "watch" | "history" | "devices";
-const TABS: [Tab, string][] = [["workouts", "Séances"], ["live", "En direct"], ["watch", "Montre (simulateur)"], ["history", "Historique"], ["devices", "Appareils"]];
+const TABS: [Tab, string][] = [["workouts", "Séances"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"]];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>("workouts");
+  const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
+  const [menu, setMenu] = useState(false);
   const live = useLive();
   const active = live.view && live.view.phase !== "finished";
+  const go = (t: Tab) => { setTab(t); setMenu(false); history.replaceState(null, "", `#${t}`); };
   return (
     <>
-      <nav>
-        <strong>Workout planner</strong>
+      <header className="topbar">
+        <button className="burger" aria-label={menu ? "Masquer le menu" : "Afficher le menu"} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <span /><span /><span />
+        </button>
+        <img src="/favicon.svg" alt="" width={28} height={28} />
+        <strong>{TABS.find(([id]) => id === tab)?.[1]}</strong>
+        {active && tab !== "live" && <button className="pill" onClick={() => go("live")}>● En direct</button>}
+      </header>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
+      <nav className={menu ? "drawer open" : "drawer"} aria-hidden={!menu}>
         {TABS.map(([id, label]) => (
-          <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => setTab(id)}>
+          <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => go(id)} tabIndex={menu ? 0 : -1}>
             {label}{id === "live" && active ? " ●" : ""}
           </button>
         ))}
+        <small>Suggestions générales, pas un avis médical.</small>
       </nav>
-      <main>
+      <main className={tab === "live" ? "wide" : ""}>
         {tab === "workouts" && <Workouts onStarted={() => setTab("live")} />}
         {tab === "live" && <LiveScreen live={live} onClose={() => setTab("workouts")} />}
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
         {tab === "devices" && <Devices />}
       </main>
-      <footer>Suggestions générales, pas un avis médical.</footer>
     </>
   );
 }
