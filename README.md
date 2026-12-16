@@ -39,7 +39,7 @@ cp .env.example .env     # fill it in (see "Sign in with Google" above)
 docker compose up --build
 ```
 
-The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in `DATA_DIR` (`./data` in `.env.example`; on Linux create it as your own user, or set `PUID`/`PGID` to its owner). The image runs as a
+The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in the host folder `DATA_DIR` (`./data` in `.env.example`; on Linux create it as your own user, or set `PUID`/`PGID` to its owner). The image runs as a
 non-root user and has a health check on `/healthz`.
 
 ## Deploy (Coolify)
