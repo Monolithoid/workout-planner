@@ -5,8 +5,11 @@ services:
     image: ghcr.io/monolithoid/workout-planner:latest
     build: .
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    # No published host port: behind Coolify (or any reverse proxy) the proxy reaches the container
+    # on its own network, and a fixed host port only collides with something else.
+    # For a local run, docker-compose.override.yml publishes it.
+    expose:
+      - "3000"
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID}

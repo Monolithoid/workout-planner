@@ -39,7 +39,7 @@ cp .env.example .env     # fill it in (see "Sign in with Google" above)
 docker compose up --build
 ```
 
-The site is on http://localhost:3000. The database is kept in the `data` volume. The image runs as a
+The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in the `data` volume. The image runs as a
 non-root user and has a health check on `/healthz`.
 
 ## Deploy (Coolify)
@@ -51,7 +51,7 @@ an application from that image (or from this repository's `docker-compose.yml`),
 - set `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` and `TRUST_PROXY=1`
   in the environment variables;
 - add a persistent volume mounted on `/data`;
-- expose port `3000` on your domain over HTTPS;
+- give the `app` service your domain over HTTPS, container port `3000` (the compose file publishes no host port, so it cannot clash with another service);
 - add `${PUBLIC_URL}/auth/callback` to the authorised redirect URIs of the Google client.
 
 If the package is private, give Coolify a registry token with the `read:packages` scope; or make the
