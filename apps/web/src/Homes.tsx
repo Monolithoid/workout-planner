@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { equipmentCategories, feasibleSideLoads, type Equipment, type EquipmentCategory } from "@workout/shared";
+import { equipmentCategories, equipmentToDoc, feasibleSideLoads, type Equipment, type EquipmentCategory } from "@workout/shared";
 import { ApiError, api, type Home, type HomeSummary } from "./api";
+import { copy } from "./Import";
 
 export const CATEGORY_LABEL: Record<EquipmentCategory, string> = {
   bench_support: "Bancs et supports",
@@ -160,6 +161,7 @@ function HomeEditor({ home, onDone }: { home: Home; onDone: () => void }) {
       {msg && <p className="error">{msg}</p>}
       <div className="row">
         <button onClick={save} disabled={!name.trim() || eq.items.some((i) => !i.name.trim())}>Enregistrer</button>
+        <button className="ghost" onClick={() => void copy(JSON.stringify(equipmentToDoc(eq), null, 2)).then((ok) => setMsg(ok ? "Matériel copié en JSON." : "Copie impossible."))}>Copier le matériel (JSON)</button>
         <button className="ghost" onClick={onDone}>Retour</button>
         {owner && <button className="ghost danger" onClick={() => confirm(`Supprimer la maison « ${home.name} » ?`) && void api.deleteHome(home.id).then(onDone)}>Supprimer la maison</button>}
       </div>

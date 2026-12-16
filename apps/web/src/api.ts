@@ -1,8 +1,9 @@
 import type { Equipment, HomeInput, WorkoutInput } from "@workout/shared";
-import type { PlannedExercise, SessionView } from "@workout/session";
+import type { SessionView } from "@workout/session";
 
 export interface WorkoutSummary { id: string; name: string; updatedAt: number }
-export interface Workout { id: string; name: string; workout: { exercises: PlannedExercise[] } }
+export type WorkoutBody = WorkoutInput["workout"];
+export interface Workout { id: string; name: string; workout: WorkoutBody }
 export interface HistoryItem {
   id: string; workoutName: string; startedAt: number; endedAt: number | null;
   completedSets: { exerciseIndex: number; setIndex: number; targetReps: number; reps: number; loadKg?: number }[];

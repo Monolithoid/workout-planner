@@ -213,3 +213,22 @@ describe("two screens", () => {
     ws.terminate();
   });
 });
+
+describe("public format pages", () => {
+  it("are readable without signing in and carry no user data", async () => {
+    const { app } = await setup();
+    const md = await app.inject({ method: "GET", url: "/format.md" });
+    expect(md.statusCode).toBe(200);
+    expect(md.headers["content-type"]).toMatch(/text\/markdown/);
+    expect(md.body).toContain("workout-planner/workout@1");
+    const page = await app.inject({ method: "GET", url: "/format" });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("Format d'import");
+    expect(page.body).not.toMatch(/<script[^>]*src=/); // no external script
+    for (const f of ["workout", "equipment"]) {
+      const r = await app.inject({ method: "GET", url: `/format/${f}.schema.json` });
+      expect(r.statusCode).toBe(200);
+      expect(r.json().type).toBe("object");
+    }
+  });
+});
