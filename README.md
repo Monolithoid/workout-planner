@@ -39,7 +39,7 @@ cp .env.example .env     # fill it in (see "Sign in with Google" above)
 docker compose up --build
 ```
 
-The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in the `data` volume. The image runs as a
+The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in the folder `DATA_PATH` points to (`./data` by default in `.env.example`; it must be writable by uid 1000, so on Linux create it as your own user or `chown 1000:1000` it). The image runs as a
 non-root user and has a health check on `/healthz`.
 
 ## Deploy (Coolify)
@@ -50,7 +50,7 @@ an application from that image (or from this repository's `docker-compose.yml`),
 
 - set `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` and `TRUST_PROXY=1`
   in the environment variables;
-- to keep the database in a folder of your server, set `DATA_PATH` to its absolute path (the folder must exist and be owned by uid 1000: `chown 1000:1000 <folder>`); without it the compose file uses a Docker-managed volume;
+- set `DATA_PATH` to the absolute path of a folder of your server that keeps the database (the folder must exist and be owned by uid 1000: `chown 1000:1000 <folder>`); no Docker volume is created;
 - give the `app` service your domain over HTTPS, container port `3000` (the compose file publishes no host port, so it cannot clash with another service);
 - add `${PUBLIC_URL}/auth/callback` to the authorised redirect URIs of the Google client.
 
