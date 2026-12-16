@@ -67,6 +67,8 @@ export const api = {
   heartRate: (id: string) => call<HrDetail>("GET", `/api/sessions/${id}/heart-rate`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
+  settings: () => call<{ repSensitivity: number }>("GET", "/api/settings"),
+  saveSettings: (repSensitivity: number) => call<{ repSensitivity: number }>("PUT", "/api/settings", { repSensitivity }),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),
   revoke: (id: string) => call<void>("DELETE", `/api/devices/${id}`),
 };

@@ -37,6 +37,7 @@ interface Socket {
 }
 
 const inviteSchema = z.object({ email: z.string().email().max(200), role: z.enum(["admin", "user"]).optional() });
+const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9) });
 const userPatchSchema = z.object({ active: z.boolean().optional(), role: z.enum(["admin", "user"]).optional() });
 
 class Hub {
@@ -242,6 +243,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       api.post("/pairing-codes", { config: { rateLimit: opts.rateLimit === false ? false : { max: 10, timeWindow: "1 minute" } } }, async (req, reply) =>
         reply.status(201).send(service.createPairingCode(uid(req))),
       );
+      api.get("/settings", async (req) => ({ repSensitivity: service.getRepSensitivity(uid(req)) }));
+      api.put("/settings", async (req) => {
+        const { repSensitivity } = parse(settingsSchema, req.body);
+        service.setRepSensitivity(uid(req), repSensitivity);
+        return { repSensitivity };
+      });
       api.get("/devices", async (req) => ({ devices: service.listDevices(uid(req)) }));
       api.delete<{ Params: { id: string } }>("/devices/:id", async (req, reply) => {
         service.revokeDevice(uid(req), req.params.id);
@@ -309,13 +316,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         const { workoutId } = parse(startSessionSchema, req.body);
         const rec = service.startSession(d.userId, workoutId);
         publish(rec);
-        return { rev: rec.state.revision, s: service.view(rec) };
+        return { rev: rec.state.revision, s: service.view(rec), sens: service.getRepSensitivity(d.userId) };
       });
       watch.get("/state", async (req) => {
         const d = device(req);
         const rec = current(d.userId);
         if (!rec) throw new HttpError(409, "no_active_session");
-        return { rev: rec.state.revision, s: service.view(rec) };
+        return { rev: rec.state.revision, s: service.view(rec), sens: service.getRepSensitivity(d.userId) };
       });
       watch.post("/events", async (req) => {
         const d = device(req);
@@ -326,7 +333,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
           publish(r.rec);
           schedule(r.rec);
         }
-        return { rev: r.rec.state.revision, ack: r.ack, s: service.view(r.rec) };
+        return { rev: r.rec.state.revision, ack: r.ack, s: service.view(r.rec), sens: service.getRepSensitivity(d.userId) };
       });
     },
     { prefix: "/watch" },

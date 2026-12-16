@@ -300,3 +300,16 @@ describe("public format pages", () => {
     }
   });
 });
+
+describe("rep sensitivity", () => {
+  it("is set on the site and sent to the watch with its state", async () => {
+    const ctx = await setup();
+    const { me, watch } = await startWithWatch(ctx);
+    expect((await me.get("/api/settings")).json.repSensitivity).toBe(5);
+    expect((await watch.get("/watch/state")).json.sens).toBe(5);
+    expect((await me.put("/api/settings", { repSensitivity: 8 })).json.repSensitivity).toBe(8);
+    expect((await watch.get("/watch/state")).json.sens).toBe(8);
+    expect((await me.put("/api/settings", { repSensitivity: 10 })).status).toBe(400);
+    expect((await me.put("/api/settings", { repSensitivity: 0 })).status).toBe(400);
+  });
+});
