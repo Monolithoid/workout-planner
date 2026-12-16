@@ -17,9 +17,6 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
       TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:
-      # DATA_PATH set to an absolute folder of the host (e.g. /srv/workout-planner): that folder is used,
-      # and it must be writable by uid 1000 (`chown 1000:1000 <folder>`). Unset: a Docker-managed volume.
-      - ${DATA_PATH:-data}:/data
-
-volumes:
-  data:
+      # Absolute folder of the host that keeps the database. It must exist and be writable by uid 1000
+      # (`chown 1000:1000 <folder>`). Required: no Docker-managed volume is created.
+      - ${DATA_PATH:?set DATA_PATH}:/data
