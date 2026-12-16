@@ -7,7 +7,9 @@ import { Service } from "./service.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";
-const dataDir = process.env.DATA_DIR ?? "./data";
+// Folder of the database as seen by the server. Not called DATA_DIR: that name is the host folder
+// in the Docker deployment (compose volume), and must never be read as a path inside the container.
+const dataDir = process.env.WORKOUT_DATA_DIR ?? "./data";
 const devEmail = process.env.DEV_USER_EMAIL;
 const production = process.env.NODE_ENV === "production";
 

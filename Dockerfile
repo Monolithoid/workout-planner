@@ -28,7 +28,7 @@ FROM node:22-slim
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \
-    DATA_DIR=/data \
+    WORKOUT_DATA_DIR=/data \
     STATIC_DIR=/app/apps/web/dist
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
