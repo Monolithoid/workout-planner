@@ -11,7 +11,7 @@
     "dev:google": "tsx watch --env-file=../../.env src/index.ts"
   },
   "dependencies": {
-    "@fastify/rate-limit": "^10.0.0",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.0.0",
     "@workout/session": "*",
