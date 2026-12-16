@@ -1,7 +1,8 @@
 # Connect IQ SDK on WSL2 (Ubuntu)
 
 How to install the Garmin Connect IQ SDK in WSL2 and run the watch app in the simulator
-(Venu 3). Tested target: Windows 11 + WSLg, Ubuntu 24.04 or newer.
+(Venu 3). Verified on Windows 11 + WSLg, Ubuntu 26.04, SDK 9.3.1, OpenJDK 25, simulator 5.2.0
+(the SDK Manager started without any workaround there).
 
 > The SDK Manager and the simulator are GUI programs. They need **WSLg** (Windows 11, or
 > Windows 10 22H2 with a recent WSL). Check with `echo $WAYLAND_DISPLAY $DISPLAY`: both
@@ -24,8 +25,9 @@ Package names vary by Ubuntu release; if one is not found, search with `apt sear
    <https://developer.garmin.com/connect-iq/sdk/>.
 2. Extract it (e.g. in `~/garmin/sdk-manager`).
 
-**Ubuntu 24.04+ problem:** the official SDK Manager links against `libwebkit2gtk-4.0`,
-which these releases no longer ship (they only have 4.1). If it fails with
+**Possible problem on Ubuntu 24.04:** the official SDK Manager may link against `libwebkit2gtk-4.0`,
+which that release no longer ships (it only has 4.1). It worked directly on Ubuntu 26.04,
+so try it first. If it fails with
 `libwebkit2gtk-4.0.so.37: cannot open shared object file`, either:
 
 - use the community repackaging
