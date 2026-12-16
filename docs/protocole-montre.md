@@ -18,20 +18,36 @@ An unknown or revoked token gets `401 {"error":"unauthorized"}`.
 
 ## 1. Pairing
 
-The site shows a one-time code (6 characters, valid 5 minutes, no `0 O 1 I L`).
+The site shows a one-time code (6 digits, valid 5 minutes), typed on the watch with a numeric keypad.
 
 ```
 POST /watch/pair
-{"code":"K7P4QX","name":"Venu 3"}
+{"code":"482917","name":"Venu 3"}
 -> 200 {"token":"<opaque, shown once>"}
--> 400 {"error":"invalid_code"}        (unknown, used or expired)
+-> 400 {"error":"invalid_code"}        (unknown, used, expired or not 6 digits)
 -> 429                                  (rate limited: 5 per minute)
 ```
 
 The token is stored by the watch. The server keeps only its hash. The user can revoke it
 from the site (`DELETE /api/devices/:id`); the next request then gets `401`.
 
-## 2. Load the program
+## 2. Choose and start a workout
+
+Without a session, `GET /watch/state` answers `409 no_active_session`. The watch then lists
+the user's workouts and starts one:
+
+```
+GET /watch/workouts
+-> 200 {"w":[{"id":"<workoutId>","n":"Push day"},{"id":"<workoutId>","n":"Legs"}]}
+
+POST /watch/start
+{"workoutId":"<workoutId>"}
+-> 200 {"rev":1,"s":{ ...state, see below }}
+-> 404 {"error":"not_found"}              (unknown workout)
+-> 409 {"error":"session_already_active"}
+```
+
+## 3. Load the program
 
 Once, at the start of the session, so the watch can continue through a cut.
 
@@ -44,7 +60,7 @@ GET /watch/workout
 
 `s` is a list of `[reps, restSec, loadKg]` (`loadKg` 0 = bodyweight or unspecified).
 
-## 3. Send events
+## 4. Send events
 
 ```
 POST /watch/events
@@ -66,6 +82,7 @@ POST /watch/events
 | `set_finished` | | Ends the set by hand; the rest starts |
 | `rest_skipped` | | Ends the rest; the next set waits for `set_started` |
 | `heart_rate` | `bpm` | Latest value (20 to 260) |
+| `pause` / `resume` | | Stops / restarts the session (a running rest is frozen) |
 | `workout_finished` | | Ends the session; a partial set is kept |
 
 Rules:
@@ -81,7 +98,7 @@ Rules:
 - `409 no_active_session`: the session ended or was never started; stop sending.
 - `400 invalid_request`: malformed event; drop the batch.
 
-## 4. State
+## 5. State
 
 `GET /watch/state` (and the `s` field of every response):
 

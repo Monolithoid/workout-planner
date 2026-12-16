@@ -45,8 +45,12 @@ function eventShapes<T extends z.ZodRawShape>(base: T) {
   ] as const;
 }
 
-/** Events a watch may send. */
-export const watchEventSchema = z.discriminatedUnion("type", [...eventShapes({ id: eventId, seq })]);
+/** Events a watch may send (the same as the site, plus the per-device `seq`). */
+export const watchEventSchema = z.discriminatedUnion("type", [
+  ...eventShapes({ id: eventId, seq }),
+  z.object({ id: eventId, seq, type: z.literal("pause") }),
+  z.object({ id: eventId, seq, type: z.literal("resume") }),
+]);
 export type WatchEvent = z.infer<typeof watchEventSchema>;
 
 export const watchBatchSchema = z.object({ events: z.array(watchEventSchema).min(1).max(50) });
@@ -60,7 +64,7 @@ export const siteEventSchema = z.discriminatedUnion("type", [
 export type SiteEvent = z.infer<typeof siteEventSchema>;
 
 export const pairRequestSchema = z.object({
-  code: z.string().min(4).max(12),
+  code: z.string().regex(/^[0-9]{6}$/),
   name: z.string().min(1).max(40).optional(),
 });
 

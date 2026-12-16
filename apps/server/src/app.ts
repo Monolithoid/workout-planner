@@ -293,6 +293,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
           })),
         };
       });
+      // Workouts the user can start from the watch: id and name only (short, flat).
+      watch.get("/workouts", async (req) => {
+        const d = device(req);
+        return { w: service.listWorkouts(d.userId).map((w) => ({ id: w.id, n: w.name })) };
+      });
+      // Start a session from the watch, then return the state like /watch/state.
+      watch.post("/start", async (req) => {
+        const d = device(req);
+        const { workoutId } = parse(startSessionSchema, req.body);
+        const rec = service.startSession(d.userId, workoutId);
+        publish(rec);
+        return { rev: rec.state.revision, s: service.view(rec) };
+      });
       watch.get("/state", async (req) => {
         const d = device(req);
         const rec = current(d.userId);
