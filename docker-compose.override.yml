@@ -1,0 +1,6 @@
+# Loaded automatically by `docker compose up` on your machine; not used by Coolify,
+# which deploys docker-compose.yml alone.
+services:
+  app:
+    ports:
+      - "3000:3000"
