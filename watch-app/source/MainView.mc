@@ -4,10 +4,12 @@ import Toybox.WatchUi;
 
 class MainView extends WatchUi.View {
     private var _client as Client;
+    private var _logo;
 
     function initialize(client as Client) {
         View.initialize();
         _client = client;
+        _logo = WatchUi.loadResource(Rez.Drawables.Logo);  // dimmed in the file so the text stays readable
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -16,6 +18,7 @@ class MainView extends WatchUi.View {
         var cx = w / 2;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        dc.drawBitmap(cx - _logo.getWidth() / 2, h / 2 - _logo.getHeight() / 2, _logo);
 
         var s = _client.state;
         if (s == null) {
