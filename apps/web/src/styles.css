@@ -55,7 +55,7 @@ main.wide { max-width:none; padding:.5rem .8rem; }
   .live { grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr auto; }
   .live-top { grid-column:1 / -1; }
   .live .huge { grid-row:2 / 4; grid-column:2; font-size:min(48vh, 30vw); }
-  .live-head { grid-column:1; } .live .next { display:none; }
+  .live-head { grid-column:1; }
   .live .controls { grid-column:1; }
 }
 
@@ -75,3 +75,17 @@ textarea { width:100%; background:var(--card); color:var(--fg); border:1px solid
 .ok { color:var(--acc); }
 .issues { padding-left:1.2rem; } .issues li { margin:.3rem 0; } .issues code { background:var(--card); padding:.1rem .4rem; border-radius:.3rem; color:var(--warn); }
 .preview { background:var(--card); border:1px solid var(--line); border-radius:.5rem; padding:.8rem 1rem; display:grid; gap:.3rem; }
+
+.live .small { font-size:1rem; padding:.4rem .8rem; }
+.live .cue { display:block; width:100%; margin-top:.3rem; text-align:left; font-size:1rem; color:var(--mute); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.live .next strong { color:var(--fg, inherit); }
+.sheet { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; }
+.sheet-body { background:var(--card); color:inherit; width:100%; max-height:92dvh; overflow:auto; padding:1rem; border-radius:1rem 1rem 0 0; text-align:left; padding-bottom:max(1rem, env(safe-area-inset-bottom)); }
+.sheet-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; position:sticky; top:-1rem; background:inherit; padding:.3rem 0; }
+.sheet-head h2 { margin:0; }
+.sheet .pre { white-space:pre-wrap; margin:.3rem 0; }
+.plan { padding-left:1.2rem; } .plan li { margin:.8rem 0; } .plan .done { opacity:.5; } .plan .now { border-left:4px solid var(--acc); padding-left:.6rem; }
+.plan-title { font-weight:700; font-size:1.15rem; }
+.live > * { min-width:0; }
+.phase-rest .huge { font-size:clamp(4rem, min(34vw, 36vh), 24rem); }
+@media (orientation:landscape) and (max-height:520px) { .phase-rest .huge { font-size:min(44vh, 24vw); } }

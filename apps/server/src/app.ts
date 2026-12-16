@@ -81,7 +81,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
 
   // ---- realtime ----
-  const publish = (rec: SessionRecord) => hub.publish(rec.userId, { type: "state", sessionId: rec.id, view: service.view(rec) });
+  // The plan (header, notes, all exercises) goes to the site only; the watch gets the small view.
+  const plan = (rec: SessionRecord) => ({ name: rec.workoutName, workout: rec.state.workout });
+  const publish = (rec: SessionRecord) => hub.publish(rec.userId, { type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec) });
 
   function schedule(rec: SessionRecord) {
     if (!opts.timers) return;
@@ -246,7 +248,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         const userId = uid(req);
         hub.add(userId, socket);
         const rec = current(userId);
-        socket.send(JSON.stringify(rec ? { type: "state", sessionId: rec.id, view: service.view(rec) } : { type: "idle" }));
+        socket.send(JSON.stringify(rec ? { type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec) } : { type: "idle" }));
       });
     },
     { prefix: "/api" },

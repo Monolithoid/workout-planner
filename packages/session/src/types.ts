@@ -12,10 +12,17 @@ export interface PlannedSet {
 
 export interface PlannedExercise {
   name: string;
+  /** Technique cues; shown only, never used by the session logic. */
+  notes?: string;
   sets: PlannedSet[];
 }
 
 export interface Workout {
+  /** Sheet header; shown only, never used by the session logic. */
+  subtitle?: string;
+  objective?: string;
+  durationMin?: number;
+  notes?: string;
   exercises: PlannedExercise[];
 }
 
