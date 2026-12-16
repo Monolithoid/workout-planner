@@ -50,7 +50,7 @@ an application from that image (or from this repository's `docker-compose.yml`),
 
 - set `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` and `TRUST_PROXY=1`
   in the environment variables;
-- add a persistent volume mounted on `/data`;
+- to keep the database in a folder of your server, set `DATA_PATH` to its absolute path (the folder must exist and be owned by uid 1000: `chown 1000:1000 <folder>`); without it the compose file uses a Docker-managed volume;
 - give the `app` service your domain over HTTPS, container port `3000` (the compose file publishes no host port, so it cannot clash with another service);
 - add `${PUBLIC_URL}/auth/callback` to the authorised redirect URIs of the Google client.
 
