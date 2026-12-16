@@ -30,7 +30,7 @@ function Login() {
   return (
     <div className="login">
       <img src="/logo.png" alt="" width={112} height={112} />
-      <h1>Workout planner</h1>
+      <h1>MonoLift</h1>
       <p>Accès sur invitation.</p>
       <a className="button" href="/auth/login">Se connecter avec Google</a>
       {result === "denied" && <p className="error">Cette adresse n'est pas invitée (ou a été désactivée). Demande à l'administrateur de t'ajouter.</p>}
