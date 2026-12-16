@@ -31,3 +31,28 @@ the list cannot sign in.
 4. **En direct**: the large-type screen for a TV; it follows the watch in real time.
 
 `npm test` runs the tests, `npm run typecheck` checks the types, `npm run build` builds the site.
+
+## Run with Docker
+
+```
+cp .env.example .env     # fill it in (see "Sign in with Google" above)
+docker compose up --build
+```
+
+The site is on http://localhost:3000. The database is kept in the `data` volume. The image runs as a
+non-root user and has a health check on `/healthz`.
+
+## Deploy (Coolify)
+
+GitHub Actions runs the tests on every pull request and, on `main`, publishes the image to the GitHub
+Container Registry (`ghcr.io/<owner>/workout-planner`, tags `latest` and the commit). In Coolify, create
+an application from that image (or from this repository's `docker-compose.yml`), then:
+
+- set `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` and `TRUST_PROXY=1`
+  in the environment variables;
+- add a persistent volume mounted on `/data`;
+- expose port `3000` on your domain over HTTPS;
+- add `${PUBLIC_URL}/auth/callback` to the authorised redirect URIs of the Google client.
+
+If the package is private, give Coolify a registry token with the `read:packages` scope; or make the
+package public in the GitHub package settings.
