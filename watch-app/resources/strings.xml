@@ -1,4 +1,4 @@
 <resources>
-  <string id="AppName">Workout</string>
+  <string id="AppName">MonoLift</string>
   <string id="ServerUrl">Server address</string>
 </resources>
