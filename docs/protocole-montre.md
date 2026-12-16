@@ -34,11 +34,11 @@ from the site (`DELETE /api/devices/:id`); the next request then gets `401`.
 ## 2. Choose and start a workout
 
 Without a session, `GET /watch/state` answers `409 no_active_session`. The watch then lists
-the user's workouts and starts one:
+the user's workouts (`e` = number of exercises, `s` = number of sets) and starts one:
 
 ```
 GET /watch/workouts
--> 200 {"w":[{"id":"<workoutId>","n":"Push day"},{"id":"<workoutId>","n":"Legs"}]}
+-> 200 {"w":[{"id":"<workoutId>","n":"Push day","e":5,"s":15},{"id":"<workoutId>","n":"Legs","e":4,"s":12}]}
 
 POST /watch/start
 {"workoutId":"<workoutId>"}

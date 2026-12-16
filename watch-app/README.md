@@ -37,7 +37,7 @@ monkeydo bin/workout.prg venu3
 1. On the site, open **Appairer une montre** to get a one-time 6-digit code.
 2. On the watch, tap and type the code on the numeric keypad (red key = delete, green check =
    confirm once the 6 digits are in; BACK cancels).
-3. With no session running, the watch lists your workouts: pick one to start it. (A workout
+3. With no session running, the watch lists your workouts as cards (drag or UP / DOWN to scroll): tap one, or press START for the middle one, to start it. (A workout
    started on the site shows up on the watch by itself.)
 4. During the workout: START or tap = main action (start the set, +1 rep, skip rest, resume
    after a pause). Menu (long press) opens the actions: finish the set, pause / resume,
