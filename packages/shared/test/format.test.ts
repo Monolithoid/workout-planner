@@ -124,6 +124,12 @@ describe("equipment", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("keeps the room of each item", () => {
+    const eq = ok<ReturnType<typeof homeInputSchema.parse>["equipment"]>(parseEquipmentJson(JSON.stringify(exampleEquipment)));
+    expect(eq.items.map((i) => i.room)).toEqual(["garage", "garage", "hallway", "living room"]);
+    expect(ok(parseEquipmentJson(JSON.stringify(equipmentToDoc(eq)))).items[0]?.room).toBe("garage");
+  });
+
   it("exports and re-imports the same equipment", () => {
     const eq = ok<ReturnType<typeof homeInputSchema.parse>["equipment"]>(parseEquipmentJson(JSON.stringify(exampleEquipment)));
     expect(ok(parseEquipmentJson(JSON.stringify(equipmentToDoc(eq))))).toEqual(eq);

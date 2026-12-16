@@ -113,6 +113,7 @@ function HomeEditor({ home, onDone }: { home: Home; onDone: () => void }) {
         </p>
       </fieldset>
 
+      <datalist id="rooms">{[...new Set(eq.items.map((x) => x.room).filter(Boolean))].map((r) => <option key={r} value={r} />)}</datalist>
       {equipmentCategories.map((cat) => {
         const rows = eq.items.map((it, i) => ({ it, i })).filter((r) => r.it.category === cat);
         return (
@@ -120,13 +121,14 @@ function HomeEditor({ home, onDone }: { home: Home; onDone: () => void }) {
             <legend>{CATEGORY_LABEL[cat]}</legend>
             {rows.length > 0 && (
               <table>
-                <thead><tr><th>Matériel</th><th>Qté</th><th>Poids (kg)</th><th>Limites, détails</th><th /></tr></thead>
+                <thead><tr><th>Matériel</th><th>Qté</th><th>Poids (kg)</th><th>Pièce</th><th>Limites, détails</th><th /></tr></thead>
                 <tbody>
                   {rows.map(({ it, i }) => (
                     <tr key={i}>
                       <td><input value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></td>
                       <td><input type="number" min={1} value={it.quantity} onChange={(e) => setItem(i, { quantity: Number(e.target.value) })} /></td>
                       <td><input type="number" min={0} step={0.5} value={it.weightKg ?? ""} onChange={(e) => { const v = num(e.target.value); setEq((q) => ({ ...q, items: q.items.map((x, j) => { if (j !== i) return x; const { weightKg: _d, ...rest } = x; return v === undefined ? rest : { ...rest, weightKg: v }; }) })); }} /></td>
+                      <td><input list="rooms" value={it.room ?? ""} onChange={(e) => { const v = e.target.value; setEq((q) => ({ ...q, items: q.items.map((x, j) => { if (j !== i) return x; const { room: _d, ...rest } = x; return v === "" ? rest : { ...rest, room: v }; }) })); }} /></td>
                       <td><input value={it.note ?? ""} onChange={(e) => { const v = e.target.value; setEq((q) => ({ ...q, items: q.items.map((x, j) => { if (j !== i) return x; const { note: _d, ...rest } = x; return v === "" ? rest : { ...rest, note: v }; }) })); }} /></td>
                       <td><button className="ghost" onClick={() => setEq((q) => ({ ...q, items: q.items.filter((_, j) => j !== i) }))}>×</button></td>
                     </tr>
