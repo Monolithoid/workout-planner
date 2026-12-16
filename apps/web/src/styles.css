@@ -96,3 +96,20 @@ textarea { width:100%; background:var(--card); color:var(--fg); border:1px solid
 .dialog-actions { display:flex; gap:.6rem; justify-content:flex-end; }
 .dialog-actions button { min-height:3rem; min-width:6rem; }
 button.danger-fill { background:var(--bad); color:#fff; }
+
+/* Heart rate chart: one series (blue), neutral bands for the exercises, recessive grid. */
+.hr-chart { --series-1:#338ced; flex-basis:100%; width:100%; }
+.hr-plot { position:relative; }
+.hr-chart svg { display:block; max-width:100%; touch-action:pan-y; }
+.hr-chart .band { fill:#ffffff0a; } .hr-chart .band.alt { fill:#ffffff03; }
+.hr-chart .span { fill:#ffffff0d; cursor:pointer; } .hr-chart .span:hover { fill:#ffffff1c; } .hr-chart .span.on { fill:#338ced26; }
+.hr-chart .grid { stroke:var(--line); stroke-width:1; }
+.hr-chart .axis { fill:var(--mute); font-size:11px; }
+.hr-chart .lbl { fill:var(--fg); font-size:12px; }
+.hr-chart .line { fill:none; stroke:var(--series-1); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.hr-chart .ref { stroke:var(--mute); stroke-width:1.5; stroke-dasharray:6 4; }
+.hr-chart .cross { stroke:var(--mute); stroke-width:1; }
+.hr-chart .dot { fill:var(--series-1); stroke:var(--card); stroke-width:2; }
+.hr-tip { position:absolute; top:8px; background:var(--bg); border:1px solid var(--line); border-radius:.4rem; padding:.3rem .5rem; display:grid; font-size:.85rem; pointer-events:none; }
+.hr-tip strong { font-size:1.05rem; } .hr-tip span { color:var(--mute); }
+.hr-chart .hint { color:var(--mute); font-size:.8rem; margin:.2rem 0 0; }

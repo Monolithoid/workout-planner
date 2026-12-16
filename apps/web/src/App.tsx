@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Device, type HistoryItem, type Me, type Workout, type WorkoutSummary } from "./api";
+import { HeartRateChart } from "./HeartRateChart";
+import { api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
@@ -120,6 +121,14 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
 
 function History() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [detail, setDetail] = useState<HrDetail | null>(null);
+  const toggle = (id: string) => {
+    if (open === id) return setOpen(null);
+    setOpen(id);
+    setDetail(null);
+    void api.heartRate(id).then(setDetail).catch(() => setOpen(null));
+  };
   const load = useCallback(() => void api.history().then(setItems), []);
   useEffect(load, [load]);
   if (!items) return null;
@@ -133,6 +142,7 @@ function History() {
             {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
           </span>
+          {h.heartRateAvg ? <button className="ghost" onClick={() => toggle(h.id)}>{open === h.id ? "Masquer ♥" : "Courbe ♥"}</button> : null}
           <button
             className="ghost danger"
             onClick={() =>
@@ -143,6 +153,7 @@ function History() {
           >
             Supprimer
           </button>
+          {open === h.id && (detail?.id === h.id ? <HeartRateChart d={detail} /> : <p className="hint">Chargement…</p>)}
         </li>
       ))}
     </ul>
