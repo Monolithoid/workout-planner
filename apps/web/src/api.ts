@@ -13,6 +13,9 @@ export interface Device { id: string; name: string; createdAt: number; lastSeenA
 export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }
 export interface Home { id: string; name: string; role: "owner" | "member"; ownerEmail: string; members: { userId: string; email: string }[]; equipment: Equipment }
 
+export interface Me { email: string; name: string | null; role: "admin" | "user" }
+export interface AdminUser { id: string; email: string; name: string | null; role: "admin" | "user"; active: boolean; createdAt: number; lastLoginAt: number | null }
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
 }
@@ -46,6 +49,12 @@ export const api = {
   deleteHome: (id: string) => call<void>("DELETE", `/api/homes/${id}`),
   addMember: (id: string, email: string) => call<Home>("POST", `/api/homes/${id}/members`, { email }),
   removeMember: (id: string, userId: string) => call<void>("DELETE", `/api/homes/${id}/members/${userId}`),
+  me: () => call<Me>("GET", "/api/me"),
+  logout: () => call<void>("POST", "/auth/logout"),
+  users: () => call<{ users: AdminUser[] }>("GET", "/api/admin/users").then((r) => r.users),
+  invite: (email: string, role: "admin" | "user") => call<AdminUser>("POST", "/api/admin/users", { email, role }),
+  patchUser: (id: string, patch: { active?: boolean; role?: "admin" | "user" }) => call<AdminUser>("PATCH", `/api/admin/users/${id}`, patch),
+  removeUser: (id: string) => call<void>("DELETE", `/api/admin/users/${id}`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),

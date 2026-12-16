@@ -5,6 +5,6 @@ import { defineConfig } from "vite";
 const api = process.env.API_URL ?? "http://localhost:3000";
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": { target: api, ws: true }, "/watch": api, "/healthz": api } },
+  server: { proxy: { "/api": { target: api, ws: true }, "/watch": api, "/auth": api, "/healthz": api } },
   build: { outDir: "dist" },
 });
