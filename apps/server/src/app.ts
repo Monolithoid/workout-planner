@@ -10,14 +10,19 @@ import {
   watchBatchSchema,
   workoutInputSchema,
 } from "@workout/shared";
-import type { ZodTypeAny, z } from "zod";
+import { z, type ZodTypeAny } from "zod";
+import { registerAuth, type AuthConfig } from "./auth.js";
 import type { DB } from "./db.js";
 import { HttpError, Service, type SessionRecord, type User } from "./service.js";
 
 export interface AppOptions {
   db: DB;
-  /** Resolve the signed-in user of a site request, or null. */
-  authenticate: (req: FastifyRequest, service: Service) => User | null | Promise<User | null>;
+  /** Resolve the signed-in user of a site request, or null. Tests and local development only. */
+  authenticate?: (req: FastifyRequest, service: Service) => User | null | Promise<User | null>;
+  /** Google sign-in with cookie sessions. Required unless `authenticate` is given. */
+  auth?: AuthConfig;
+  /** Behind a reverse proxy: trust X-Forwarded-For for rate limits. */
+  trustProxy?: boolean;
   now?: () => number;
   /** Server-side timer that ends a rest and notifies screens. Off in tests. */
   timers?: boolean;
@@ -26,10 +31,18 @@ export interface AppOptions {
 
 interface Socket {
   send(data: string): void;
+  close?(): void;
   on(event: "close", cb: () => void): void;
 }
 
+const inviteSchema = z.object({ email: z.string().email().max(200), role: z.enum(["admin", "user"]).optional() });
+const userPatchSchema = z.object({ active: z.boolean().optional(), role: z.enum(["admin", "user"]).optional() });
+
 class Hub {
+  disconnect(userId: string) {
+    for (const ws of this.sockets.get(userId) ?? []) ws.close?.();
+    this.sockets.delete(userId);
+  }
   private sockets = new Map<string, Set<Socket>>();
   add(userId: string, ws: Socket) {
     const set = this.sockets.get(userId) ?? new Set();
@@ -54,7 +67,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const service = new Service(opts.db, now);
   const hub = new Hub();
   const timers = new Map<string, NodeJS.Timeout>();
-  const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
+  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
 
   await app.register(websocket);
   await app.register(rateLimit, { global: false });
@@ -99,17 +112,59 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     return r?.rec ?? rec;
   }
 
+  let authenticate = opts.authenticate;
+  if (!authenticate) {
+    if (!opts.auth) throw new Error("buildApp needs `auth` or `authenticate`");
+    const auth = registerAuth(app, service, opts.auth, opts.rateLimit !== false);
+    authenticate = (req) => auth.authenticate(req);
+  }
+  const authenticateUser = authenticate;
+
   app.get("/healthz", async () => ({ ok: true }));
 
   // ---- site API (signed-in user) ----
   await app.register(
     async (api) => {
       api.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
-        const user = await opts.authenticate(req, service);
+        const user = await authenticateUser(req, service);
         if (!user) return reply.status(401).send({ error: "unauthorized" });
         (req as FastifyRequest & { user: User }).user = user;
       });
       const uid = (req: FastifyRequest) => (req as FastifyRequest & { user: User }).user.id;
+
+      api.get("/me", async (req) => {
+        const u = (req as FastifyRequest & { user: User }).user;
+        return { email: u.email, name: u.name, role: u.role };
+      });
+
+      // Guest list: only admins. Nobody signs in without being added here (or being ADMIN_EMAIL).
+      const admin = (req: FastifyRequest) => {
+        const u = (req as FastifyRequest & { user: User }).user;
+        if (u.role !== "admin") throw new HttpError(403, "admin_only");
+        return u;
+      };
+      api.get("/admin/users", async (req) => {
+        admin(req);
+        return { users: service.listUsers() };
+      });
+      api.post("/admin/users", async (req, reply) => {
+        admin(req);
+        const b = parse(inviteSchema, req.body);
+        const existing = service.listUsers().find((u) => u.email === b.email.toLowerCase());
+        if (existing) throw new HttpError(409, "already_invited");
+        return reply.status(201).send(service.ensureUser(b.email, b.role ?? "user"));
+      });
+      api.patch<{ Params: { id: string } }>("/admin/users/:id", async (req) => {
+        const me = admin(req);
+        const user = service.updateUser(me.id, req.params.id, parse(userPatchSchema, req.body));
+        if (!user.active) hub.disconnect(user.id);
+        return user;
+      });
+      api.delete<{ Params: { id: string } }>("/admin/users/:id", async (req, reply) => {
+        const me = admin(req);
+        service.deleteUser(me.id, req.params.id);
+        return reply.status(204).send();
+      });
 
       api.get("/workouts", async (req) => ({ workouts: service.listWorkouts(uid(req)) }));
       api.post("/workouts", async (req, reply) => {

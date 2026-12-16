@@ -26,7 +26,17 @@ export interface User {
   id: string;
   email: string;
   role: "admin" | "user";
+  active: boolean;
+  name: string | null;
 }
+
+export interface UserListItem extends User {
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+const SESSION_TTL_MS = 30 * 24 * 3600_000;
+const LOGIN_TTL_MS = 10 * 60_000;
 
 type Row = Record<string, unknown>;
 
@@ -52,13 +62,86 @@ export class Service {
     readonly now: () => number,
   ) {}
 
-  // ---- users ----
+  // ---- users and sign-in ----
+  private toUser(r: Row): User {
+    return { id: String(r.id), email: String(r.email), role: r.role as User["role"], active: Number(r.active) === 1, name: r.name === null ? null : String(r.name) };
+  }
+  /** Find or create an account (the guest list). Emails are case-insensitive. */
   ensureUser(email: string, role: "admin" | "user" = "user"): User {
-    const existing = this.db.prepare("SELECT id, email, role FROM users WHERE email = ?").get(email) as Row | undefined;
-    if (existing) return { id: String(existing.id), email, role: existing.role as User["role"] };
+    const e = email.trim().toLowerCase();
+    const existing = this.db.prepare("SELECT * FROM users WHERE email = ?").get(e) as Row | undefined;
+    if (existing) return this.toUser(existing);
     const id = randomUUID();
-    this.db.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)").run(id, email, role, this.now());
-    return { id, email, role };
+    this.db.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)").run(id, e, role, this.now());
+    return { id, email: e, role, active: true, name: null };
+  }
+  /** The configured first admin: created if missing, promoted and re-enabled if not. */
+  ensureAdmin(email: string): User {
+    const u = this.ensureUser(email, "admin");
+    if (u.role !== "admin" || !u.active) this.db.prepare("UPDATE users SET role = 'admin', active = 1 WHERE id = ?").run(u.id);
+    return { ...u, role: "admin", active: true };
+  }
+  listUsers(): UserListItem[] {
+    const rows = this.db.prepare("SELECT * FROM users ORDER BY created_at, email").all() as Row[];
+    return rows.map((r) => ({ ...this.toUser(r), createdAt: Number(r.created_at), lastLoginAt: r.last_login_at === null ? null : Number(r.last_login_at) }));
+  }
+  private userRow(id: string): Row {
+    const r = this.db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
+    if (!r) throw new HttpError(404, "user_not_found");
+    return r;
+  }
+  /** Admin changes. An admin cannot change their own account, so one active admin always remains. */
+  updateUser(actorId: string, id: string, patch: { active?: boolean; role?: "admin" | "user" }): User {
+    if (actorId === id) throw new HttpError(400, "cannot_modify_self");
+    this.userRow(id);
+    if (patch.role) this.db.prepare("UPDATE users SET role = ? WHERE id = ?").run(patch.role, id);
+    if (patch.active !== undefined) {
+      this.db.prepare("UPDATE users SET active = ? WHERE id = ?").run(patch.active ? 1 : 0, id);
+      if (!patch.active) this.db.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(id);
+    }
+    return this.toUser(this.userRow(id));
+  }
+  /** Remove an invitation that was never used; anyone who has signed in is deactivated instead. */
+  deleteUser(actorId: string, id: string) {
+    if (actorId === id) throw new HttpError(400, "cannot_modify_self");
+    const r = this.userRow(id);
+    if (r.last_login_at !== null) throw new HttpError(409, "has_signed_in");
+    const owns = this.db.prepare("SELECT 1 AS x FROM homes WHERE owner_id = ?").get(id);
+    if (owns) throw new HttpError(409, "has_data");
+    this.db.prepare("DELETE FROM home_members WHERE user_id = ?").run(id);
+    this.db.prepare("DELETE FROM users WHERE id = ?").run(id);
+  }
+
+  createLoginAttempt(state: string, nonce: string, verifier: string) {
+    const t = this.now();
+    this.db.prepare("DELETE FROM login_attempts WHERE expires_at < ?").run(t);
+    this.db.prepare("INSERT INTO login_attempts (state, nonce, verifier, expires_at) VALUES (?, ?, ?, ?)").run(state, nonce, verifier, t + LOGIN_TTL_MS);
+  }
+  /** Single use. */
+  takeLoginAttempt(state: string): { nonce: string; verifier: string } | undefined {
+    const r = this.db.prepare("SELECT * FROM login_attempts WHERE state = ? AND expires_at > ?").get(state, this.now()) as Row | undefined;
+    this.db.prepare("DELETE FROM login_attempts WHERE state = ?").run(state);
+    return r ? { nonce: String(r.nonce), verifier: String(r.verifier) } : undefined;
+  }
+  /** Open a session for an invited, active user. Returns the cookie token, or null if not allowed. */
+  signIn(email: string, name: string | null): { token: string; user: User } | null {
+    const r = this.db.prepare("SELECT * FROM users WHERE email = ?").get(email.trim().toLowerCase()) as Row | undefined;
+    if (!r || Number(r.active) !== 1) return null;
+    const t = this.now();
+    this.db.prepare("UPDATE users SET last_login_at = ?, name = COALESCE(?, name) WHERE id = ?").run(t, name, String(r.id));
+    this.db.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").run(t);
+    const token = randomBytes(32).toString("base64url");
+    this.db.prepare("INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(sha256(token), String(r.id), t, t + SESSION_TTL_MS);
+    return { token, user: this.toUser({ ...r, name: name ?? r.name }) };
+  }
+  userBySession(token: string): User | null {
+    const r = this.db
+      .prepare("SELECT u.* FROM auth_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1")
+      .get(sha256(token), this.now()) as Row | undefined;
+    return r ? this.toUser(r) : null;
+  }
+  signOut(token: string) {
+    this.db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").run(sha256(token));
   }
 
   // ---- homes: equipment belongs to a home; owner and members can use and edit it ----
@@ -311,7 +394,9 @@ export class Service {
   }
 
   deviceByToken(token: string): { id: string; userId: string } | undefined {
-    const r = this.db.prepare("SELECT id, user_id FROM devices WHERE token_hash = ? AND revoked_at IS NULL").get(sha256(token)) as Row | undefined;
+    const r = this.db
+      .prepare("SELECT d.id, d.user_id FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ? AND d.revoked_at IS NULL AND u.active = 1")
+      .get(sha256(token)) as Row | undefined;
     if (!r) return undefined;
     this.db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(this.now(), String(r.id));
     return { id: String(r.id), userId: String(r.user_id) };

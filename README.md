@@ -12,9 +12,17 @@ npm install
 npm run dev        # server on :3000, site on http://localhost:5173
 ```
 
-In development the server signs everyone in as a local user (`DEV_USER_EMAIL`, default
-`dev@example.test`); it refuses to start like that in production. Sign-in with Google comes
-later.
+In development the server signs everyone in as a local admin (`DEV_USER_EMAIL`, default
+`dev@example.test`); it refuses to start like that in production.
+
+### Sign in with Google (production, or to try it locally)
+
+Access is by invitation only. Create an OAuth client in Google Cloud (type "Web application") and
+add `${PUBLIC_URL}/auth/callback` under **authorised redirect URIs** (leave "authorised JavaScript
+origins" empty: the server handles the flow). Copy `.env.example` to `.env`, fill it in, then
+`npm run dev:google` (use `PUBLIC_URL=http://localhost:5173` locally). `ADMIN_EMAIL` is the first
+administrator; everyone else is added from the **Administration** page, and a person who is not on
+the list cannot sign in.
 
 1. **Séances**: create a workout, then **Lancer**.
 2. **Appareils**: **Appairer une montre** shows a one-time code.

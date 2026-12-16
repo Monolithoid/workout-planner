@@ -1,16 +1,43 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type Device, type HistoryItem, type Workout, type WorkoutSummary } from "./api";
+import { api, type Device, type HistoryItem, type Me, type Workout, type WorkoutSummary } from "./api";
+import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
 import { LiveScreen } from "./Live";
 import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
-type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices";
-const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"]];
+type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin";
+const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"], ["admin", "Administration"]];
 
+/** Signed-out screen, or the app once /api/me answers. */
 export function App() {
-  const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  useEffect(() => {
+    api.me().then(setMe).catch(() => setMe(null));
+  }, []);
+  if (me === undefined) return null;
+  if (me === null) return <Login />;
+  return <Shell me={me} onLogout={() => void api.logout().then(() => setMe(null))} />;
+}
+
+function Login() {
+  const result = new URLSearchParams(location.search).get("login");
+  return (
+    <div className="login">
+      <img src="/favicon.svg" alt="" width={96} height={96} />
+      <h1>Workout planner</h1>
+      <p>Accès sur invitation.</p>
+      <a className="button" href="/auth/login">Se connecter avec Google</a>
+      {result === "denied" && <p className="error">Cette adresse n'est pas invitée (ou a été désactivée). Demande à l'administrateur de t'ajouter.</p>}
+      {result === "failed" && <p className="error">La connexion a échoué. Réessaie.</p>}
+    </div>
+  );
+}
+
+function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const tabs = TABS.filter(([id]) => id !== "admin" || me.role === "admin");
+  const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
   const [menu, setMenu] = useState(false);
   const live = useLive();
   const active = live.view && live.view.phase !== "finished";
@@ -22,16 +49,20 @@ export function App() {
           <span /><span /><span />
         </button>
         <img src="/favicon.svg" alt="" width={28} height={28} />
-        <strong>{TABS.find(([id]) => id === tab)?.[1]}</strong>
+        <strong>{tabs.find(([id]) => id === tab)?.[1]}</strong>
         {active && tab !== "live" && <button className="pill" onClick={() => go("live")}>● En direct</button>}
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <nav className={menu ? "drawer open" : "drawer"} aria-hidden={!menu}>
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => go(id)} tabIndex={menu ? 0 : -1}>
             {label}{id === "live" && active ? " ●" : ""}
           </button>
         ))}
+        <div className="account">
+          <span>{me.name ?? me.email}</span>
+          <button className="ghost" onClick={onLogout}>Se déconnecter</button>
+        </div>
         <small>Suggestions générales, pas un avis médical.</small>
       </nav>
       <main className={tab === "live" ? "wide" : ""}>
@@ -41,6 +72,7 @@ export function App() {
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
         {tab === "devices" && <Devices />}
+        {tab === "admin" && <Admin myEmail={me.email} />}
       </main>
     </>
   );

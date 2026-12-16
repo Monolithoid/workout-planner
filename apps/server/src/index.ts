@@ -1,29 +1,36 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import fastifyStatic from "@fastify/static";
-import { buildApp } from "./app.js";
+import { buildApp, type AppOptions } from "./app.js";
 import { openDb } from "./db.js";
+import { Service } from "./service.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";
 const dataDir = process.env.DATA_DIR ?? "./data";
 const devEmail = process.env.DEV_USER_EMAIL;
+const production = process.env.NODE_ENV === "production";
 
-if (process.env.NODE_ENV === "production" && devEmail) {
-  throw new Error("DEV_USER_EMAIL must not be set in production");
-}
-if (!devEmail) {
-  // The Google sign-in arrives with the site (next step); until then, a local dev user is needed.
-  throw new Error("authentication is not configured: set DEV_USER_EMAIL for local development");
-}
+if (production && devEmail) throw new Error("DEV_USER_EMAIL must not be set in production");
 
 mkdirSync(dataDir, { recursive: true });
 const db = openDb(join(dataDir, "workout.db"));
-const app = await buildApp({
-  db,
-  timers: true,
-  authenticate: (_req, service) => service.ensureUser(devEmail, "admin"),
-});
+
+let signIn: Pick<AppOptions, "auth" | "authenticate">;
+if (devEmail) {
+  // Local development only: everyone is this admin user. No Google needed.
+  signIn = { authenticate: (_req, service) => service.ensureUser(devEmail, "admin") };
+} else {
+  const need = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "PUBLIC_URL", "ADMIN_EMAIL"].filter((k) => !process.env[k]);
+  if (need.length > 0) throw new Error(`missing environment variables: ${need.join(", ")} (or DEV_USER_EMAIL for local development)`);
+  const publicUrl = process.env.PUBLIC_URL!.replace(/\/+$/, "");
+  if (!/^https?:\/\/[^/]+$/.test(publicUrl)) throw new Error("PUBLIC_URL must look like https://host (no path)");
+  if (production && !publicUrl.startsWith("https://")) throw new Error("PUBLIC_URL must be https in production");
+  new Service(db, Date.now).ensureAdmin(process.env.ADMIN_EMAIL!);
+  signIn = { auth: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!, publicUrl } };
+}
+
+const app = await buildApp({ db, timers: true, trustProxy: process.env.TRUST_PROXY === "1", ...signIn });
 // The built site, served by the same process (single Docker image).
 const staticDir = resolve(process.env.STATIC_DIR ?? "../web/dist");
 if (existsSync(staticDir)) {

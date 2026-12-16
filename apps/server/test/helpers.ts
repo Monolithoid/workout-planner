@@ -37,7 +37,9 @@ export async function setup(dbPath = ":memory:", existing?: DB): Promise<Ctx> {
     rateLimit: false,
     authenticate: (req, service) => {
       const email = req.headers["x-test-user"];
-      return typeof email === "string" ? service.ensureUser(email) : null;
+      if (typeof email !== "string") return null;
+      const u = service.ensureUser(email);
+      return u.active ? u : null;
     },
   });
   const call = (method: "GET" | "POST" | "PUT" | "DELETE", headers: Record<string, string>): Call => async (url, body) => {
