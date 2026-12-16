@@ -103,6 +103,21 @@ class Client {
 
     // ---- rep detection and end-of-set confirmation ----
 
+    // Short line for the main screen while a set runs: shows whether the sensor works and
+    // how far the signal is from the counting threshold.
+    function detectorLine() as String {
+        if (_detector.error != null) {
+            return "Capteur : " + _detector.error;
+        }
+        if (!_detector.isOn()) {
+            return "Capteur arrete";
+        }
+        if (_detector.samples == 0) {
+            return "Capteur : aucune donnee";
+        }
+        return "Mouvement " + _detector.level + " / " + _detector.threshold().toNumber();
+    }
+
     // A rep seen by the accelerometer. The last rep of the target is not sent: the user
     // confirms the set first, because the server ends the set as soon as the target is reached.
     function onDetectedRep() as Void {

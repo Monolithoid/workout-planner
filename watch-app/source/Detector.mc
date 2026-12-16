@@ -4,15 +4,19 @@ import Toybox.Sensor;
 
 // Counts repetitions from the wrist accelerometer. The signal is the distance between the
 // acceleration magnitude and its slow average (gravity), smoothed; a rep is counted each time
-// it rises above the threshold (270 - 24 x sensitivity milli-g; 5 gives 150), then must fall back below HALF the threshold and wait MIN_GAP
+// it rises above the threshold (120 - 10 x sensitivity milli-g; 5 gives 70), then must fall back below HALF the threshold and wait MIN_GAP
 // samples before the next one. Values are first guesses, to be tuned on real sets.
 const SAMPLE_RATE = 25;     // Hz
-const THRESHOLD_STEP = 24.0; // milli-g of threshold per sensitivity step
+const THRESHOLD_STEP = 10.0; // milli-g of threshold per sensitivity step
+const THRESHOLD_TOP = 120.0; // threshold at sensitivity 0
 const MIN_GAP = 30;         // samples between two reps (1.2 s)
 const SLOW = 0.02;          // baseline smoothing (about 2 s)
-const FAST = 0.35;          // signal smoothing (about 0.1 s)
+const FAST = 0.5;           // signal smoothing (about 0.1 s)
 
 class Detector {
+    var samples = 0;        // samples received since start (0 = the sensor sends nothing)
+    var level = 0;          // current smoothed signal, milli-g
+    var error = null;       // why the sensor could not start
     var sensitivity = 5;    // 1 (least) to 9 (most), set on the site
     private var _onRep;     // Method called with no argument for each rep
     private var _on = false;
@@ -31,6 +35,8 @@ class Detector {
             return;
         }
         reset();
+        samples = 0;
+        error = null;
         try {
             Sensor.registerSensorDataListener(method(:onData), {
                 :period => 1,
@@ -39,6 +45,7 @@ class Detector {
             _on = true;
         } catch (e) {
             _on = false;  // no accelerometer: the user counts by hand on the confirmation screen
+            error = e.getErrorMessage();
         }
     }
 
@@ -71,6 +78,14 @@ class Detector {
         }
     }
 
+    function threshold() as Float {
+        return THRESHOLD_TOP - THRESHOLD_STEP * sensitivity;
+    }
+
+    function isOn() as Boolean {
+        return _on;
+    }
+
     // One sample in milli-g. Returns true when a rep has just been completed.
     function feed(x as Number, y as Number, z as Number) as Boolean {
         var mag = Math.sqrt((x * x + y * y + z * z).toFloat());
@@ -86,7 +101,9 @@ class Detector {
         _smooth += FAST * (d - _smooth);
         _gap += 1;
 
-        var threshold = 270.0 - THRESHOLD_STEP * sensitivity;
+        var threshold = threshold();
+        samples += 1;
+        level = _smooth.toNumber();
         if (_armed && _smooth > threshold && _gap >= MIN_GAP) {
             _armed = false;
             _gap = 0;

@@ -43,7 +43,7 @@ class MainView extends WatchUi.View {
             big = "Fini";
         } else {
             big = _client.localReps.toString() + "/" + s["targetReps"];
-            hint = phase.equals("set") ? "Appui : +1 rep" : "Appui : demarrer";
+            hint = phase.equals("set") ? "Appui : finir la serie" : "Appui : demarrer";
         }
         if (s["paused"]) {
             hint = "PAUSE. Appui : reprendre";
@@ -53,6 +53,9 @@ class MainView extends WatchUi.View {
         text(dc, cx, h * 72 / 100, Graphics.FONT_XTINY, hint, Graphics.COLOR_GREEN);
 
         var bottom = (_client.message != null) ? _client.message : s["nextUp"];
+        if (phase.equals("set") && _client.message == null) {
+            bottom = _client.detectorLine();
+        }
         if (bottom != null) {
             text(dc, cx, h * 84 / 100, Graphics.FONT_XTINY, bottom,
                 (_client.message != null) ? Graphics.COLOR_ORANGE : Graphics.COLOR_LT_GRAY);

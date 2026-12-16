@@ -113,6 +113,8 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
     private var _view as WorkoutListView;
     private var _client as Client;
     private var _lastY = 0;
+    private var _startY = 0;
+    private var _done = false;   // a card was chosen: ignore the other touch events of the same press
 
     function initialize(view as WorkoutListView, client as Client) {
         BehaviorDelegate.initialize();
@@ -120,11 +122,21 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         _client = client;
     }
 
-    // Finger drag scrolls the list.
+    // Finger drag scrolls the list. A press released almost where it started is a tap: some
+    // watches send only drag events for it, so the card is chosen here too.
     function onDrag(evt as WatchUi.DragEvent) as Boolean {
         var y = evt.getCoordinates()[1];
-        if (evt.getType() == WatchUi.DRAG_TYPE_CONTINUE) {
+        var type = evt.getType();
+        if (type == WatchUi.DRAG_TYPE_START) {
+            _startY = y;
+        } else if (type == WatchUi.DRAG_TYPE_CONTINUE) {
             _view.scrollBy((_lastY - y) * REF / System.getDeviceSettings().screenHeight);
+        } else if (type == WatchUi.DRAG_TYPE_STOP) {
+            var moved = y - _startY;
+            if (moved < 0) { moved = -moved; }
+            if (moved < System.getDeviceSettings().screenHeight / 30) {
+                choose(_view.cardAt(y * REF / System.getDeviceSettings().screenHeight));
+            }
         }
         _lastY = y;
         return true;
@@ -164,7 +176,8 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
     }
 
     private function choose(i as Number) as Void {
-        if (i >= 0) {
+        if (i >= 0 && !_done) {
+            _done = true;
             var id = _view.idOf(i);
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             _client.listClosed(id);
