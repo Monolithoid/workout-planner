@@ -60,10 +60,10 @@ export const exampleEquipment: EquipmentDoc = {
     { kg: 1, count: 2 },
   ],
   items: [
-    { name: "Adjustable bench", category: "bench_support", quantity: 1, note: "incline up to 45 degrees" },
-    { name: "Dumbbell", category: "free_weights", quantity: 2, weightKg: 10 },
-    { name: "Pull-up bar", category: "bench_support", quantity: 1, note: "door frame, anchor point" },
-    { name: "Resistance band", category: "resistance", quantity: 3 },
+    { name: "Adjustable bench", category: "bench_support", quantity: 1, room: "garage", note: "incline up to 45 degrees" },
+    { name: "Dumbbell", category: "free_weights", quantity: 2, weightKg: 10, room: "garage" },
+    { name: "Pull-up bar", category: "bench_support", quantity: 1, room: "hallway", note: "door frame, anchor point" },
+    { name: "Resistance band", category: "resistance", quantity: 3, room: "living room" },
   ],
 };
 

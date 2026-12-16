@@ -79,6 +79,8 @@ export const equipmentItemSchema = z.object({
   weightKg: z.number().min(0).max(500).optional(),
   /** Limits and details, e.g. "6 km/h max". */
   note: z.string().max(200).optional(),
+  /** Where it is kept, e.g. "garage" or "living room". */
+  room: z.string().min(1).max(60).optional(),
 });
 export const plateSchema = z.object({
   kg: z.number().positive().max(100),
