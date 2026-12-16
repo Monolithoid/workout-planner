@@ -39,7 +39,7 @@ cp .env.example .env     # fill it in (see "Sign in with Google" above)
 docker compose up --build
 ```
 
-The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in `./data` (it must be writable by uid 1000: on Linux create it as your own user, or `chown 1000:1000` it). The image runs as a
+The site is on http://localhost:3000 (`docker-compose.override.yml` publishes the port for local runs only). The database is kept in `DATA_DIR` (`./data` in `.env.example`; on Linux create it as your own user, or set `PUID`/`PGID` to its owner). The image runs as a
 non-root user and has a health check on `/healthz`.
 
 ## Deploy (Coolify)
@@ -50,7 +50,7 @@ an application from that image (or from this repository's `docker-compose.yml`),
 
 - set `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` and `TRUST_PROXY=1`
   in the environment variables;
-- the database is kept in the host folder written in `docker-compose.yml` (`/opt/workout/data`; change it there if yours differs). The folder must exist and be owned by uid 1000: `chown 1000:1000 /opt/workout/data`. Coolify refuses variables in volume definitions, so the path is written in full;
+- set `DATA_DIR` to the host folder that keeps the database (e.g. `/opt/workout/data`): it must exist and be owned by `PUID:PGID` (default 1000:1000), and no Docker volume is created;
 - give the `app` service your domain over HTTPS, container port `3000` (the compose file publishes no host port, so it cannot clash with another service);
 - add `${PUBLIC_URL}/auth/callback` to the authorised redirect URIs of the Google client.
 

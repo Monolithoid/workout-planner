@@ -1,10 +1,21 @@
-# Run the published image (or build it locally with `docker compose up --build`).
-# Variables come from the environment or a .env file next to this one (see .env.example).
+# Deployed by Coolify straight from this file: the image is built by GitHub Actions and
+# published on GHCR. Set these variables in Coolify (never here):
+#   DATA_DIR             host folder with the database, mounted on /data. It must exist and be
+#                        owned by PUID:PGID (e.g. /opt/workout/data)
+#   PUBLIC_URL           public address of the site, https, no trailing slash
+#   GOOGLE_CLIENT_ID     Google OAuth client
+#   GOOGLE_CLIENT_SECRET Google OAuth client secret (secret)
+#   ADMIN_EMAIL          first administrator
+#   TRUST_PROXY          optional, 1 behind Coolify's proxy (default)
+#   IMAGE_TAG            optional, default latest (pin sha-<commit> to roll back)
+#   PUID/PGID            optional, owner of DATA_DIR (default 1000:1000)
+# Locally: `docker compose up --build` with a .env file (see .env.example).
 services:
   app:
-    image: ghcr.io/monolithoid/workout-planner:latest
+    image: ghcr.io/monolithoid/workout-planner:${IMAGE_TAG:-latest}
     build: .
     restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
     # No published host port: behind Coolify (or any reverse proxy) the proxy reaches the container
     # on its own network, and a fixed host port only collides with something else.
     # For a local run, docker-compose.override.yml publishes it.
@@ -17,7 +28,4 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
       TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:
-      # Folder of the server that keeps the database. It must exist and be writable by uid 1000
-      # (`chown 1000:1000 /opt/workout/data`). Written in full: Coolify refuses variables in volumes.
-      # For a local run, docker-compose.override.yml uses ./data instead.
-      - /opt/workout/data:/data
+      - ${DATA_DIR}:/data
