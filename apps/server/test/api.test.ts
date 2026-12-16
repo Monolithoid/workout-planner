@@ -89,6 +89,23 @@ describe("watch protocol", () => {
     expect((await watch.post("/watch/start", { workoutId: "nope" })).status).toBe(404);
   });
 
+  it("serves the heart rate of a session with its sets, in seconds since the start", async () => {
+    ctx = await setup();
+    const { me, watch, sessionId } = await startWithWatch(ctx);
+    ctx.clock.t += 10_000;
+    await watch.post("/watch/events", { events: [ev("set_started")] });
+    ctx.clock.t += 5_000;
+    await watch.post("/watch/events", { events: [ev("heart_rate", { bpm: 120 })] });
+    ctx.clock.t += 10_000;
+    await watch.post("/watch/events", { events: [ev("heart_rate", { bpm: 135 }), ev("rep", { total: 3 })] });
+    const d = await me.get(`/api/sessions/${sessionId}/heart-rate`);
+    expect(d.status).toBe(200);
+    expect(d.json.samples).toEqual([[15, 120], [25, 135]]);
+    expect(d.json.sets[0]).toMatchObject({ exerciseIndex: 0, setIndex: 0, reps: 3, startSec: 10, endSec: 25 });
+    expect(d.json.exercises).toEqual([{ name: "Dips", sets: 2 }, { name: "Pull-over", sets: 1 }]);
+    expect((await ctx.as("b@example.org").get(`/api/sessions/${sessionId}/heart-rate`)).status).toBe(404);
+  });
+
   it("pauses, resumes and corrects reps from the watch", async () => {
     ctx = await setup();
     const { watch } = await startWithWatch(ctx);

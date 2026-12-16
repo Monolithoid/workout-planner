@@ -32,9 +32,15 @@ export function createSession(workout: Workout): SessionState {
     restRemainingMs: null,
     completed: [],
     heartRate: { last: null, max: null, sum: 0, count: 0 },
+    setStartedAt: null,
+    hrSamples: [],
     revision: 0,
   };
 }
+
+/** Chart samples: at most one every 4 s, 3000 at most (over 3 hours). Stats use every value. */
+const HR_SAMPLE_GAP_MS = 4000;
+const HR_SAMPLE_MAX = 3000;
 
 function bump(s: SessionState): SessionState {
   return { ...s, revision: s.revision + 1 };
@@ -49,7 +55,7 @@ function isLastSet(s: SessionState): boolean {
   return s.exerciseIndex === lastEx && s.setIndex === (s.workout.exercises[lastEx]?.sets.length ?? 0) - 1;
 }
 
-function record(s: SessionState, endedBy: EndedBy): CompletedSet {
+function record(s: SessionState, endedBy: EndedBy, now: number): CompletedSet {
   const set = currentSet(s);
   const done: CompletedSet = {
     exerciseIndex: s.exerciseIndex,
@@ -59,14 +65,18 @@ function record(s: SessionState, endedBy: EndedBy): CompletedSet {
     endedBy,
   };
   if (set?.loadKg !== undefined) done.loadKg = set.loadKg;
+  if (typeof s.setStartedAt === "number") {
+    done.startedAt = s.setStartedAt;
+    done.endedAt = now;
+  }
   return done;
 }
 
 /** End the current set: rest if there is a next set, otherwise finished. */
 function endSet(s: SessionState, now: number, endedBy: EndedBy): SessionState {
-  const completed = [...s.completed, record(s, endedBy)];
+  const completed = [...s.completed, record(s, endedBy, now)];
   if (isLastSet(s)) {
-    return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null });
+    return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null });
   }
   const restSec = currentSet(s)?.restSec ?? 0;
   return bump({
@@ -76,6 +86,7 @@ function endSet(s: SessionState, now: number, endedBy: EndedBy): SessionState {
     reps: 0,
     restEndsAt: now + restSec * 1000,
     restRemainingMs: null,
+    setStartedAt: null,
   });
 }
 
@@ -119,14 +130,18 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
       const bpm = event.bpm;
       if (!Number.isFinite(bpm) || bpm <= 0) return s;
       const hr = s.heartRate;
+      const samples = s.hrSamples ?? [];
+      const prev = samples[samples.length - 1];
+      const keep = prev === undefined || (now - prev[0] >= HR_SAMPLE_GAP_MS && samples.length < HR_SAMPLE_MAX);
       return bump({
         ...s,
+        hrSamples: keep ? [...samples, [now, bpm]] : samples,
         heartRate: { last: bpm, max: hr.max === null ? bpm : Math.max(hr.max, bpm), sum: hr.sum + bpm, count: hr.count + 1 },
       });
     }
     case "workout_finished": {
-      const completed = s.phase === "set" && s.reps > 0 ? [...s.completed, record(s, "workout_finished")] : s.completed;
-      return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null });
+      const completed = s.phase === "set" && s.reps > 0 ? [...s.completed, record(s, "workout_finished", now)] : s.completed;
+      return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null });
     }
     case "pause": {
       if (s.paused || (s.phase !== "set" && s.phase !== "rest")) return s;
@@ -148,7 +163,7 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
 
   switch (event.type) {
     case "set_started":
-      return s.phase === "ready" ? bump({ ...s, phase: "set", reps: 0 }) : s;
+      return s.phase === "ready" ? bump({ ...s, phase: "set", reps: 0, setStartedAt: now }) : s;
     case "rep": {
       const target = currentSet(s)?.reps;
       if (s.phase !== "set" || target === undefined || !Number.isInteger(event.total)) return s;

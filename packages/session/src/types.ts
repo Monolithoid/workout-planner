@@ -38,6 +38,9 @@ export interface CompletedSet {
   reps: number;
   loadKg?: number;
   endedBy: EndedBy;
+  /** Epoch ms: when the set started and ended (absent in sessions recorded before this was kept). */
+  startedAt?: number;
+  endedAt?: number;
 }
 
 export interface HeartRateStats {
@@ -66,6 +69,10 @@ export interface SessionState {
   restRemainingMs: number | null;
   completed: CompletedSet[];
   heartRate: HeartRateStats;
+  /** Epoch ms when the current set started (`set_started`); null outside a set. */
+  setStartedAt?: number | null;
+  /** Heart rate over time, `[epoch ms, bpm]`, at most one every 4 s: for the charts. */
+  hrSamples?: [number, number][];
   /** Incremented on every change; echoed in every API response. */
   revision: number;
 }

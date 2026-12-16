@@ -9,6 +9,13 @@ export interface HistoryItem {
   completedSets: { exerciseIndex: number; setIndex: number; targetReps: number; reps: number; loadKg?: number }[];
   heartRateAvg: number | null; heartRateMax: number | null;
 }
+/** Heart rate of one session, lined up with its exercises and sets (times: seconds since the start). */
+export interface HrDetail {
+  id: string; workoutName: string; startedAt: number; durationSec: number;
+  exercises: { name: string; sets: number }[];
+  sets: { exerciseIndex: number; setIndex: number; reps: number; targetReps: number; loadKg: number | null; startSec: number | null; endSec: number | null }[];
+  samples: [number, number][];
+}
 export interface Device { id: string; name: string; createdAt: number; lastSeenAt: number | null; revoked: boolean }
 
 export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }
@@ -57,6 +64,7 @@ export const api = {
   patchUser: (id: string, patch: { active?: boolean; role?: "admin" | "user" }) => call<AdminUser>("PATCH", `/api/admin/users/${id}`, patch),
   removeUser: (id: string) => call<void>("DELETE", `/api/admin/users/${id}`),
   deleteSession: (id: string) => call<void>("DELETE", `/api/sessions/${id}`),
+  heartRate: (id: string) => call<HrDetail>("GET", `/api/sessions/${id}/heart-rate`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),

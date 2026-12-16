@@ -217,6 +217,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         publish(rec);
         return reply.status(201).send({ id: rec.id, view: service.view(rec) });
       });
+      api.get<{ Params: { id: string } }>("/sessions/:id/heart-rate", async (req) => service.heartRateDetail(uid(req), req.params.id));
       api.get("/sessions/active", async (req) => {
         const rec = current(uid(req));
         if (!rec) throw new HttpError(404, "no_active_session");
