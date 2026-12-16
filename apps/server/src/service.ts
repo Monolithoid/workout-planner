@@ -88,6 +88,14 @@ export class Service {
   setRepSensitivity(userId: string, value: number): void {
     this.db.prepare("UPDATE users SET rep_sensitivity = ? WHERE id = ?").run(value, userId);
   }
+  /** Shortest time between two detected reps, in tenths of a second (3 to 30). */
+  getRepGap(userId: string): number {
+    const r = this.db.prepare("SELECT rep_gap_ds AS v FROM users WHERE id = ?").get(userId) as { v: number } | undefined;
+    return r?.v ?? 12;
+  }
+  setRepGap(userId: string, value: number): void {
+    this.db.prepare("UPDATE users SET rep_gap_ds = ? WHERE id = ?").run(value, userId);
+  }
 
   listUsers(): UserListItem[] {
     const rows = this.db.prepare("SELECT * FROM users ORDER BY created_at, email").all() as Row[];

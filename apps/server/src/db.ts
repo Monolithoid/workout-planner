@@ -100,6 +100,7 @@ export function openDb(path: string): DB {
   if (!cols.includes("active")) db.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
   if (!cols.includes("name")) db.exec("ALTER TABLE users ADD COLUMN name TEXT");
   if (!cols.includes("last_login_at")) db.exec("ALTER TABLE users ADD COLUMN last_login_at INTEGER");
+  if (!cols.includes("rep_gap_ds")) db.exec("ALTER TABLE users ADD COLUMN rep_gap_ds INTEGER NOT NULL DEFAULT 12");
   if (!cols.includes("rep_sensitivity")) db.exec("ALTER TABLE users ADD COLUMN rep_sensitivity INTEGER NOT NULL DEFAULT 5");
   return db;
 }

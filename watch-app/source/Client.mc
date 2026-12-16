@@ -353,8 +353,10 @@ class Client {
         } else if (code == 400) {
             Application.Storage.deleteValue("code");
             message = "Code refuse. Appui : saisir";
+        } else if (code < 0) {
+            message = "Hors ligne (" + code + ")";
         } else {
-            message = "Hors ligne";
+            message = "Erreur serveur " + code;
         }
     }
 
@@ -375,8 +377,10 @@ class Client {
             state = null;
             _queue = [];
             message = "Appui : choisir une seance";
+        } else if (code < 0) {
+            message = "Hors ligne (" + code + ")";
         } else {
-            message = "Hors ligne";
+            message = "Erreur serveur " + code;
         }
     }
 
@@ -385,6 +389,10 @@ class Client {
         var v = data["sens"];
         if (v instanceof Number) {
             _detector.sensitivity = v;
+        }
+        var g = data["gap"];
+        if (g instanceof Number) {
+            _detector.gapDs = g;
         }
     }
 

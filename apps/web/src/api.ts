@@ -16,6 +16,7 @@ export interface HrDetail {
   sets: { exerciseIndex: number; setIndex: number; reps: number; targetReps: number; loadKg: number | null; startSec: number | null; endSec: number | null }[];
   samples: [number, number][];
 }
+export interface Settings { repSensitivity: number; repGap: number }
 export interface Device { id: string; name: string; createdAt: number; lastSeenAt: number | null; revoked: boolean }
 
 export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }
@@ -67,8 +68,8 @@ export const api = {
   heartRate: (id: string) => call<HrDetail>("GET", `/api/sessions/${id}/heart-rate`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
-  settings: () => call<{ repSensitivity: number }>("GET", "/api/settings"),
-  saveSettings: (repSensitivity: number) => call<{ repSensitivity: number }>("PUT", "/api/settings", { repSensitivity }),
+  settings: () => call<Settings>("GET", "/api/settings"),
+  saveSettings: (patch: Partial<Settings>) => call<Settings>("PUT", "/api/settings", patch),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),
   revoke: (id: string) => call<void>("DELETE", `/api/devices/${id}`),
 };
