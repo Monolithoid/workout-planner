@@ -26,6 +26,7 @@ class Client {
     private var _listOpen = false;       // workout list on screen
     private var _listDismissed = false;  // user closed it: do not reopen on its own
     private var _detector = null;        // counts reps from the accelerometer during a set
+    private var _pendingStart = null;    // workout chosen while a request was still running
     private var _confirming = false;     // end-of-set confirmation on screen
 
     function start() {
@@ -210,9 +211,20 @@ class Client {
         _listOpen = false;
         if (chosen == null) {
             _listDismissed = true;
-        } else if (_token != null && !_busy) {
+        } else {
+            // A poll is often still waiting for the phone: keep the choice and start right after it.
+            _pendingStart = chosen;
+            message = "Demarrage...";
+            tryStart();
+        }
+    }
+
+    private function tryStart() as Void {
+        if (_pendingStart != null && _token != null && !_busy) {
+            var id = _pendingStart;
+            _pendingStart = null;
             _busy = true;
-            call("/watch/start", { "workoutId" => chosen }, method(:onState));
+            call("/watch/start", { "workoutId" => id }, method(:onState));
         }
     }
 
@@ -258,6 +270,7 @@ class Client {
             failed(code);
         }
         send();
+        tryStart();
     }
 
     // ---- polling and pairing ----
@@ -284,10 +297,11 @@ class Client {
             message = null;
         } else {
             failed(code);
-            if (code == 409 && !_listOpen && !_listDismissed) {
+            if (code == 409 && !_listOpen && !_listDismissed && _pendingStart == null) {
                 openList();
             }
         }
+        tryStart();
     }
 
     private function pair() {
