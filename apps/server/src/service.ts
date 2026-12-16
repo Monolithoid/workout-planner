@@ -345,6 +345,17 @@ export class Service {
     return view(rec.state, this.now());
   }
 
+  /** Removes a finished session from the history (with its event log). A running session cannot be deleted. */
+  deleteSession(userId: string, id: string) {
+    tx(this.db, () => {
+      const row = this.db.prepare("SELECT status FROM sessions WHERE id = ? AND user_id = ?").get(id, userId) as { status: string } | undefined;
+      if (!row) throw new HttpError(404, "session_not_found");
+      if (row.status !== "finished") throw new HttpError(409, "session_active");
+      this.db.prepare("DELETE FROM events WHERE session_id = ?").run(id);
+      this.db.prepare("DELETE FROM sessions WHERE id = ? AND user_id = ?").run(id, userId);
+    });
+  }
+
   history(userId: string) {
     const rows = this.db.prepare("SELECT * FROM sessions WHERE user_id = ? AND status = 'finished' ORDER BY ended_at DESC LIMIT 100").all(userId) as Row[];
     return rows.map((r) => {

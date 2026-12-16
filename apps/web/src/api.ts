@@ -56,6 +56,7 @@ export const api = {
   invite: (email: string, role: "admin" | "user") => call<AdminUser>("POST", "/api/admin/users", { email, role }),
   patchUser: (id: string, patch: { active?: boolean; role?: "admin" | "user" }) => call<AdminUser>("PATCH", `/api/admin/users/${id}`, patch),
   removeUser: (id: string) => call<void>("DELETE", `/api/admin/users/${id}`),
+  deleteSession: (id: string) => call<void>("DELETE", `/api/sessions/${id}`),
   history: () => call<{ sessions: HistoryItem[] }>("GET", "/api/sessions/history").then((r) => r.sessions),
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),

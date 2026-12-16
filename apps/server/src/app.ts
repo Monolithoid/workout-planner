@@ -232,6 +232,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         }
         return { id: r.rec.id, view: service.view(r.rec) };
       });
+      api.delete<{ Params: { id: string } }>("/sessions/:id", async (req, reply) => {
+        service.deleteSession(uid(req), req.params.id);
+        return reply.status(204).send();
+      });
       api.get("/sessions/history", async (req) => ({ sessions: service.history(uid(req)) }));
 
       api.post("/pairing-codes", { config: { rateLimit: opts.rateLimit === false ? false : { max: 10, timeWindow: "1 minute" } } }, async (req, reply) =>
