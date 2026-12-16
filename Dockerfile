@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build the site -------------------------------------------------------
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/session/package.json packages/session/
@@ -14,7 +14,7 @@ COPY apps/web apps/web
 RUN npm run build -w @workout/web
 
 # ---- production dependencies only ------------------------------------------
-FROM node:22-slim AS deps
+FROM node:26-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/session/package.json packages/session/
@@ -24,7 +24,7 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev --workspace @workout/server --include-workspace-root=false
 
 # ---- runtime ---------------------------------------------------------------
-FROM node:22-slim
+FROM node:26-slim
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \
