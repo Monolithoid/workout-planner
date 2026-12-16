@@ -16,10 +16,10 @@
     "@fastify/websocket": "^11.0.0",
     "@workout/session": "*",
     "@workout/shared": "*",
-    "fastify": "^5.0.0"
+    "fastify": "^5.0.0",
+    "tsx": "^4.19.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "tsx": "^4.19.0"
+    "@types/node": "^22.0.0"
   }
 }

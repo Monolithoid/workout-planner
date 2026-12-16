@@ -1,0 +1,20 @@
+# Run the published image (or build it locally with `docker compose up --build`).
+# Variables come from the environment or a .env file next to this one (see .env.example).
+services:
+  app:
+    image: ghcr.io/monolithoid/workout-planner:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    volumes:
+      - data:/data
+
+volumes:
+  data:
