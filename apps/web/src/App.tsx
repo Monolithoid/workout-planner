@@ -3,6 +3,7 @@ import { api, type Device, type HistoryItem, type Me, type Workout, type Workout
 import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
+import { DialogHost, confirmDialog } from "./Dialog";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
 import { LiveScreen } from "./Live";
@@ -46,6 +47,7 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const go = (t: Tab) => { setTab(t); setMenu(false); history.replaceState(null, "", `#${t}`); };
   return (
     <>
+      <DialogHost />
       <header className="topbar">
         <button className="burger" aria-label={menu ? "Masquer le menu" : "Afficher le menu"} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <span /><span /><span />
@@ -107,7 +109,7 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
               <button className="ghost" onClick={() => void api.duplicate(w.id).then(load)}>Dupliquer</button>
               <button className="ghost" title="Copier en JSON" onClick={() => void api.workout(w.id).then((x) => copy(JSON.stringify(workoutToDoc(x.name, x.workout), null, 2))).then((ok) => setNote(ok ? `« ${w.name} » copiée en JSON.` : "Copie impossible."))}>JSON</button>
               <button className="ghost" title="Copier en Markdown" onClick={() => void api.workout(w.id).then((x) => copy(workoutToMarkdown(x.name, x.workout))).then((ok) => setNote(ok ? `« ${w.name} » copiée en Markdown.` : "Copie impossible."))}>Markdown</button>
-              <button className="ghost danger" onClick={() => confirm(`Supprimer « ${w.name} » ?`) && void api.remove(w.id).then(load)}>Supprimer</button>
+              <button className="ghost danger" onClick={() => void confirmDialog(`Supprimer « ${w.name} » ?`, { okLabel: "Supprimer", danger: true }).then((yes) => yes && api.remove(w.id).then(load))}>Supprimer</button>
             </span>
           </li>
         ))}
