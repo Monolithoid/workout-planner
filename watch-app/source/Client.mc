@@ -65,6 +65,9 @@ class Client {
 
     function primary() as Void {
         if (state == null) {
+            if (_token == null && !_busy) {
+                WatchUi.pushView(new WatchUi.TextPicker(""), new CodeDelegate(self), WatchUi.SLIDE_UP);
+            }
             return;
         }
         var phase = state["phase"];
@@ -154,9 +157,13 @@ class Client {
     }
 
     private function pair() {
-        var code = Application.Properties.getValue("pairingCode");
-        if (url("") == null || code == null || code.equals("")) {
-            message = "Reglages: adresse et code";
+        var code = Application.Storage.getValue("code");
+        if (url("") == null) {
+            message = "Adresse du serveur absente";
+            return;
+        }
+        if (code == null || code.equals("")) {
+            message = "Appui : saisir le code";
             return;
         }
         _busy = true;
@@ -181,10 +188,17 @@ class Client {
             message = null;
             poll();
         } else if (code == 400) {
-            message = "Code refuse";
+            Application.Storage.deleteValue("code");
+            message = "Code refuse. Appui : saisir";
         } else {
             message = "Hors ligne";
         }
+    }
+
+    // The pairing code is typed on the watch (settings are not reachable for a sideloaded app).
+    function codeEntered(text as String) as Void {
+        Application.Storage.setValue("code", text.toUpper());
+        poll();
     }
 
     // ---- helpers ----
@@ -232,7 +246,7 @@ class Client {
         var u = url(path);
         if (u == null) {
             _busy = false;
-            message = "Reglages: adresse et code";
+            message = "Adresse du serveur absente";
             return;
         }
         var headers = { "Authorization" => "Bearer " + _token };

@@ -1,5 +1,4 @@
 <resources>
   <string id="AppName">Workout</string>
   <string id="ServerUrl">Server address</string>
-  <string id="PairingCode">Pairing code</string>
 </resources>

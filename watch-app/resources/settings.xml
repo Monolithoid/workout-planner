@@ -3,8 +3,5 @@
     <setting propertyKey="@Properties.serverUrl" title="@Strings.ServerUrl">
       <settingConfig type="alphaNumeric"/>
     </setting>
-    <setting propertyKey="@Properties.pairingCode" title="@Strings.PairingCode">
-      <settingConfig type="alphaNumeric"/>
-    </setting>
   </settings>
 </resources>
