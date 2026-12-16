@@ -146,6 +146,18 @@ describe("site controls", () => {
     const h = (await me.get("/api/sessions/history")).json.sessions;
     expect(h).toHaveLength(1);
     expect(h[0].completedSets.length).toBeGreaterThan(0);
+    // Only the owner can remove a finished session from the history.
+    expect((await ctx.as("b@example.org").del(`/api/sessions/${h[0].id}`)).status).toBe(404);
+    expect((await me.del(`/api/sessions/${h[0].id}`)).status).toBe(204);
+    expect((await me.get("/api/sessions/history")).json.sessions).toHaveLength(0);
+    expect((await me.del(`/api/sessions/${h[0].id}`)).status).toBe(404);
+  });
+  it("refuses to delete a running session", async () => {
+    ctx = await setup();
+    const { me } = await startWithWatch(ctx);
+    const id = (await me.get("/api/sessions/active")).json.id;
+    expect((await me.del(`/api/sessions/${id}`)).status).toBe(409);
+    expect((await me.get("/api/sessions/active")).status).toBe(200);
   });
   it("allows one active session per user", async () => {
     ctx = await setup();

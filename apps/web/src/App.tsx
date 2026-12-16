@@ -120,7 +120,8 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
 
 function History() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
-  useEffect(() => void api.history().then(setItems), []);
+  const load = useCallback(() => void api.history().then(setItems), []);
+  useEffect(load, [load]);
   if (!items) return null;
   if (items.length === 0) return <p className="empty">Aucune séance terminée pour l'instant.</p>;
   return (
@@ -129,9 +130,19 @@ function History() {
         <li key={h.id}>
           <strong>{h.workoutName}</strong>
           <span>
-            {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} séries · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
+            {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
           </span>
+          <button
+            className="ghost danger"
+            onClick={() =>
+              void confirmDialog(`Supprimer « ${h.workoutName} » de l'historique ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
+                if (yes) void api.deleteSession(h.id).then(load);
+              })
+            }
+          >
+            Supprimer
+          </button>
         </li>
       ))}
     </ul>
