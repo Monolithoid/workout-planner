@@ -1,5 +1,6 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import fastifyStatic from "@fastify/static";
 import { buildApp } from "./app.js";
 import { openDb } from "./db.js";
 
@@ -23,5 +24,14 @@ const app = await buildApp({
   timers: true,
   authenticate: (_req, service) => service.ensureUser(devEmail, "admin"),
 });
+// The built site, served by the same process (single Docker image).
+const staticDir = resolve(process.env.STATIC_DIR ?? "../web/dist");
+if (existsSync(staticDir)) {
+  await app.register(fastifyStatic, { root: staticDir });
+  app.setNotFoundHandler((req, reply) => {
+    if (req.method === "GET" && !req.url.startsWith("/api") && !req.url.startsWith("/watch")) return reply.sendFile("index.html");
+    return reply.status(404).send({ error: "not_found" });
+  });
+}
 await app.listen({ port, host });
 console.log(`listening on ${host}:${port}`);
