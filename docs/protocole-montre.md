@@ -119,6 +119,13 @@ Rules:
 - The server is authoritative: if the site corrected the reps or paused, the state says so.
 - Poll every 2 to 5 s while a session is running, and after every batch.
 
+## 6. Rep detection sensitivity
+
+The user sets it on the site (1 to 9, default 5; `GET/PUT /api/settings`,
+`{"repSensitivity":7}`). `/watch/start`, `/watch/state` and `/watch/events` answer with it as a
+top-level `"sens"` next to `rev` and `s`; the watch applies it to its accelerometer detector
+(higher = detects gentler movements).
+
 ## Site API (for reference)
 
 Signed-in users only. `GET/POST/PUT/DELETE /api/workouts`, `POST /api/sessions`,

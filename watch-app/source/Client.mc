@@ -250,6 +250,7 @@ class Client {
             }
             _queue = rest;
             apply(data["s"]);
+            setSensitivity(data);
             message = null;
         } else if (code == 400) {
             _queue = [];  // malformed batch: drop it
@@ -279,6 +280,7 @@ class Client {
         _busy = false;
         if (code == 200 && data instanceof Dictionary) {
             apply(data["s"]);
+            setSensitivity(data);
             message = null;
         } else {
             failed(code);
@@ -346,6 +348,14 @@ class Client {
             message = "Appui : choisir une seance";
         } else {
             message = "Hors ligne";
+        }
+    }
+
+    // Detection sensitivity chosen on the site (1 to 9), sent with every response.
+    private function setSensitivity(data) as Void {
+        var v = data["sens"];
+        if (v instanceof Number) {
+            _detector.sensitivity = v;
         }
     }
 

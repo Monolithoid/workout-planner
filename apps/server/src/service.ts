@@ -80,6 +80,15 @@ export class Service {
     if (u.role !== "admin" || !u.active) this.db.prepare("UPDATE users SET role = 'admin', active = 1 WHERE id = ?").run(u.id);
     return { ...u, role: "admin", active: true };
   }
+  /** Sensitivity of the watch rep detection, 1 (least) to 9 (most). */
+  getRepSensitivity(userId: string): number {
+    const r = this.db.prepare("SELECT rep_sensitivity AS v FROM users WHERE id = ?").get(userId) as { v: number } | undefined;
+    return r?.v ?? 5;
+  }
+  setRepSensitivity(userId: string, value: number): void {
+    this.db.prepare("UPDATE users SET rep_sensitivity = ? WHERE id = ?").run(value, userId);
+  }
+
   listUsers(): UserListItem[] {
     const rows = this.db.prepare("SELECT * FROM users ORDER BY created_at, email").all() as Row[];
     return rows.map((r) => ({ ...this.toUser(r), createdAt: Number(r.created_at), lastLoginAt: r.last_login_at === null ? null : Number(r.last_login_at) }));
