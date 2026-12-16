@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { PlannedExercise } from "@workout/session";
 import { api, fmtDuration } from "./api";
 import { useCountdown, type Live } from "./live";
 
@@ -18,18 +19,68 @@ function useWakeLock(on: boolean) {
   }, [on]);
 }
 
+/** "4 × 10 · 20 kg · repos 90 s" */
+function summarize(ex: PlannedExercise): string {
+  const first = ex.sets[0];
+  if (!first) return "";
+  const same = ex.sets.every((x) => x.reps === first.reps && x.loadKg === first.loadKg);
+  const load = (kg?: number) => (kg ? ` · ${kg} kg` : "");
+  return same ? `${ex.sets.length} × ${first.reps}${load(first.loadKg)}` : ex.sets.map((x) => `${x.reps}${load(x.loadKg)}`).join(" / ");
+}
+
+/** Everything about the session: header, notes, every exercise with its instructions. */
+function PlanSheet({ live, onClose }: { live: Live; onClose: () => void }) {
+  const { plan, view: v } = live;
+  const cur = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    cur.current?.scrollIntoView({ block: "center" });
+  }, []);
+  if (!plan || !v) return null;
+  const w = plan.workout;
+  const at = v.phase === "finished" ? w.exercises.length : v.exerciseNumber - 1;
+  return (
+    <div className="sheet" role="dialog" aria-label="Séance">
+      <div className="sheet-body">
+        <div className="sheet-head">
+          <h2>{plan.name}</h2>
+          <button onClick={onClose}>Fermer</button>
+        </div>
+        {w.subtitle && <p className="sub">{w.subtitle}</p>}
+        {w.objective && <p><strong>Objectif :</strong> {w.objective}</p>}
+        {w.durationMin && <p><strong>Durée :</strong> {w.durationMin} min</p>}
+        {w.notes && <p className="pre">{w.notes}</p>}
+        <ol className="plan">
+          {w.exercises.map((ex, i) => (
+            <li key={i} ref={i === at ? cur : undefined} className={i < at ? "done" : i === at ? "now" : ""}>
+              <div className="plan-title">{i < at ? "✓ " : i === at ? "▶ " : ""}{ex.name}</div>
+              <div className="sub">{summarize(ex)}</div>
+              {ex.notes && <div className="pre">{ex.notes}</div>}
+              {ex.sets.some((s) => s.note) && <div className="note">{[...new Set(ex.sets.map((s) => s.note).filter(Boolean))].join(" · ")}</div>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 /** Session screen for a phone or a TV: the number fills the screen, thumb-sized buttons at the bottom. */
 export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void }) {
   const v = live.view;
   const rest = useCountdown(v);
+  const [sheet, setSheet] = useState(false);
   useWakeLock(!!v && v.phase !== "finished");
   if (!v) return <p className="empty">Aucune séance en cours. Lance-en une depuis « Séances ».</p>;
   const send = (e: Record<string, unknown>) => void api.event(e).catch(() => undefined);
+  const exs = live.plan?.workout.exercises ?? [];
+  const here = exs[v.exerciseNumber - 1];
+  const upcoming = v.phase === "finished" ? undefined : exs[v.exerciseNumber];
   const label = { ready: "Prêt", set: "Série en cours", rest: "Repos", finished: "Terminée" }[v.phase];
   return (
     <div className={`live phase-${v.phase}`}>
       <div className="live-top">
         <span>{label}{v.paused ? " · pause" : ""}</span>
+        {live.plan && <button className="ghost small" onClick={() => setSheet(true)}>ℹ Séance</button>}
         <span className="hr">{v.heartRate ? `♥ ${v.heartRate}` : ""}</span>
         <span>{live.connected ? "●" : "○ reconnexion…"}</span>
       </div>
@@ -47,12 +98,17 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
               {v.loadKg ? ` · ${v.loadKg} kg` : ""}
             </div>
             {v.note && <div className="note">{v.note}</div>}
+            {here?.notes && <button className="ghost cue" onClick={() => setSheet(true)}>{here.notes}</button>}
           </div>
           <div className="huge" aria-live="polite">
             {v.phase === "rest" ? (rest === null ? "—" : fmtDuration(rest)) : v.reps}
             {v.phase !== "rest" && <small>sur {v.targetReps}</small>}
           </div>
-          <div className="sub next">{v.nextUp ? `Ensuite : ${v.nextUp}` : ""}</div>
+          <div className="sub next">
+            {v.nextUp ? `Ensuite : ${v.nextUp}` : ""}
+            {upcoming && <div>Exercice suivant : <strong>{upcoming.name}</strong> · {summarize(upcoming)}</div>}
+            {!upcoming && v.exerciseNumber === v.exerciseCount && <div>Dernier exercice</div>}
+          </div>
           <div className="controls">
             {v.phase === "ready" && <button className="main" onClick={() => send({ type: "set_started" })}>Démarrer la série</button>}
             {v.phase === "set" && (
@@ -68,6 +124,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
           </div>
         </>
       )}
+      {sheet && <PlanSheet live={live} onClose={() => setSheet(false)} />}
     </div>
   );
 }

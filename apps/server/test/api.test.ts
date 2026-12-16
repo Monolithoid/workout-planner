@@ -190,6 +190,9 @@ describe("two screens", () => {
     const s2 = await open();
     await new Promise((r) => setTimeout(r, 20));
     expect(s1.messages[0].type).toBe("state");
+    expect(s1.messages[0].plan.workout.exercises.length).toBeGreaterThan(0);
+    // The plan is for the site only: the watch payload stays small and carries none of it.
+    expect((await watch.get("/watch/state")).json.plan).toBeUndefined();
     await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 })] });
     await me.post("/api/sessions/active/events", ev("rep_corrected", { total: 1 }));
     await new Promise((r) => setTimeout(r, 20));
