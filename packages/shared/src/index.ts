@@ -58,3 +58,55 @@ export const pairRequestSchema = z.object({
 });
 
 export const startSessionSchema = z.object({ workoutId: z.string().min(1).max(64) });
+
+// ---- homes and equipment ----
+
+export const equipmentCategories = ["bench_support", "free_weights", "resistance", "cardio", "conditioning", "mobility", "other"] as const;
+export type EquipmentCategory = (typeof equipmentCategories)[number];
+
+export const equipmentItemSchema = z.object({
+  name: z.string().min(1).max(80),
+  category: z.enum(equipmentCategories),
+  quantity: z.number().int().min(1).max(100),
+  /** Weight of one unit, when it matters (a dumbbell, a weighted bag). */
+  weightKg: z.number().min(0).max(500).optional(),
+  /** Limits and details, e.g. "6 km/h max". */
+  note: z.string().max(200).optional(),
+});
+export const plateSchema = z.object({
+  kg: z.number().positive().max(100),
+  /** Number of plates owned in total (both sides together). */
+  count: z.number().int().min(1).max(40),
+});
+export const equipmentSchema = z.object({
+  /** Barbell weight; absent when there is no barbell. */
+  barKg: z.number().min(0).max(100).optional(),
+  plates: z.array(plateSchema).max(12),
+  items: z.array(equipmentItemSchema).max(200),
+});
+export type Equipment = z.infer<typeof equipmentSchema>;
+
+export const homeInputSchema = z.object({
+  name: z.string().min(1).max(80),
+  equipment: equipmentSchema,
+});
+export type HomeInput = z.infer<typeof homeInputSchema>;
+export const memberInputSchema = z.object({ email: z.string().email().max(200) });
+
+/**
+ * Loads that can be put on ONE side of a barbell with the plates owned, in kg, ascending.
+ * Plates go in pairs, so each weight can be used `floor(count / 2)` times per side.
+ * The total on the bar, bar excluded, is twice that.
+ */
+export function feasibleSideLoads(plates: readonly { kg: number; count: number }[]): number[] {
+  const GRAM = 1000;
+  let sums = new Set<number>([0]);
+  for (const p of plates) {
+    const g = Math.round(p.kg * GRAM);
+    const next = new Set(sums);
+    for (const s of sums) for (let n = 1; n <= Math.floor(p.count / 2); n++) next.add(s + g * n);
+    sums = next;
+    if (sums.size > 50_000) break;
+  }
+  return [...sums].sort((a, b) => a - b).map((g) => g / GRAM);
+}

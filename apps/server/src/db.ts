@@ -49,6 +49,21 @@ CREATE TABLE IF NOT EXISTS pairing_codes (
   expires_at INTEGER NOT NULL,
   used_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS homes (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL,
+  equipment TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS homes_owner ON homes(owner_id);
+CREATE TABLE IF NOT EXISTS home_members (
+  home_id TEXT NOT NULL REFERENCES homes(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (home_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS events (
   session_id TEXT NOT NULL,
   event_id TEXT NOT NULL,

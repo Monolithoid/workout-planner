@@ -58,3 +58,8 @@ main.wide { max-width:none; padding:.5rem .8rem; }
   .live-head { grid-column:1; } .live .next { display:none; }
   .live .controls { grid-column:1; }
 }
+
+.hint { color:var(--mute); font-size:.95rem; }
+.tag { background:#4cc38a22; color:var(--acc); border-radius:1rem; padding:.15rem .6rem; font-size:.85rem; }
+td input { width:100%; } td input[type=number] { width:5.5rem; }
+@media (max-width:600px) { table { display:block; overflow-x:auto; } }

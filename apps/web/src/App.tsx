@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Device, type HistoryItem, type Workout, type WorkoutSummary } from "./api";
 import { Editor } from "./Editor";
+import { Homes } from "./Homes";
 import { LiveScreen } from "./Live";
 import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
-type Tab = "workouts" | "live" | "watch" | "history" | "devices";
-const TABS: [Tab, string][] = [["workouts", "Séances"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"]];
+type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices";
+const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"]];
 
 export function App() {
   const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
@@ -35,6 +36,7 @@ export function App() {
       </nav>
       <main className={tab === "live" ? "wide" : ""}>
         {tab === "workouts" && <Workouts onStarted={() => setTab("live")} />}
+        {tab === "homes" && <Homes />}
         {tab === "live" && <LiveScreen live={live} onClose={() => setTab("workouts")} />}
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
