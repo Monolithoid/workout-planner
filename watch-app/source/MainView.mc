@@ -42,11 +42,11 @@ class MainView extends WatchUi.View {
             big = _client.localReps.toString() + "/" + s["targetReps"];
             hint = phase.equals("set") ? "Appui : +1 rep" : "Appui : demarrer";
         }
+        if (s["paused"]) {
+            hint = "PAUSE. Appui : reprendre";
+        }
         text(dc, cx, h / 2, phase.equals("finished") ? Graphics.FONT_LARGE : Graphics.FONT_NUMBER_HOT, big, Graphics.COLOR_WHITE);
 
-        if (s["paused"]) {
-            hint = "PAUSE (site)";
-        }
         text(dc, cx, h * 72 / 100, Graphics.FONT_XTINY, hint, Graphics.COLOR_GREEN);
 
         var bottom = (_client.message != null) ? _client.message : s["nextUp"];

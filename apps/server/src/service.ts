@@ -41,8 +41,7 @@ const LOGIN_TTL_MS = 10 * 60_000;
 type Row = Record<string, unknown>;
 
 const PAIRING_TTL_MS = 5 * 60_000;
-// No 0/O/1/I/L: the code is read off a screen and typed on a watch.
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+// Digits only: the code is typed on a watch keypad. 6 digits, 5 minutes, 5 tries a minute.
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -377,7 +376,7 @@ export class Service {
     const t = this.now();
     this.db.prepare("DELETE FROM pairing_codes WHERE expires_at < ? OR used_at IS NOT NULL").run(t);
     for (let attempt = 0; attempt < 5; attempt++) {
-      const code = Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+      const code = Array.from({ length: 6 }, () => String(randomInt(10))).join("");
       try {
         this.db.prepare("INSERT INTO pairing_codes (code, user_id, expires_at) VALUES (?, ?, ?)").run(code, userId, t + PAIRING_TTL_MS);
         return { code, expiresInSec: PAIRING_TTL_MS / 1000 };
@@ -392,9 +391,9 @@ export class Service {
   pair(code: string, name: string): { token: string; deviceId: string } {
     return tx(this.db, () => {
       const t = this.now();
-      const row = this.db.prepare("SELECT user_id FROM pairing_codes WHERE code = ? AND used_at IS NULL AND expires_at > ?").get(code.toUpperCase(), t) as Row | undefined;
+      const row = this.db.prepare("SELECT user_id FROM pairing_codes WHERE code = ? AND used_at IS NULL AND expires_at > ?").get(code, t) as Row | undefined;
       if (!row) throw new HttpError(400, "invalid_code");
-      this.db.prepare("UPDATE pairing_codes SET used_at = ? WHERE code = ?").run(t, code.toUpperCase());
+      this.db.prepare("UPDATE pairing_codes SET used_at = ? WHERE code = ?").run(t, code);
       const token = randomBytes(32).toString("base64url");
       const deviceId = randomUUID();
       this.db

@@ -38,7 +38,7 @@ describe("pairing", () => {
     ctx = await setup();
     const me = ctx.as("a@example.org");
     const code = (await me.post("/api/pairing-codes")).json.code;
-    const ok = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code: code.toLowerCase() } });
+    const ok = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } });
     expect(ok.statusCode).toBe(200);
     const again = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } });
     expect(again.statusCode).toBe(400);
@@ -64,6 +64,42 @@ describe("pairing", () => {
 });
 
 describe("watch protocol", () => {
+  it("pairing codes are 6 digits", async () => {
+    ctx = await setup();
+    const me = ctx.as("a@example.org");
+    for (let i = 0; i < 20; i++) expect((await me.post("/api/pairing-codes")).json.code).toMatch(/^[0-9]{6}$/);
+    const bad = await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code: "K7P4QX" } });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("lists the workouts and starts one from the watch", async () => {
+    ctx = await setup();
+    const me = ctx.as("a@example.org");
+    const w = await me.post("/api/workouts", workout);
+    const code = (await me.post("/api/pairing-codes")).json.code as string;
+    const token = (await ctx.app.inject({ method: "POST", url: "/watch/pair", payload: { code } })).json().token as string;
+    const watch = ctx.watch(token);
+    expect((await watch.get("/watch/state")).status).toBe(409);
+    expect((await watch.get("/watch/workouts")).json).toEqual({ w: [{ id: w.json.id, n: "Test" }] });
+    const started = await watch.post("/watch/start", { workoutId: w.json.id });
+    expect(started.status).toBe(200);
+    expect(started.json.s.phase).toBe("ready");
+    expect((await me.get("/api/sessions/active")).status).toBe(200);
+    expect((await watch.post("/watch/start", { workoutId: w.json.id })).status).toBe(409);
+    expect((await watch.post("/watch/start", { workoutId: "nope" })).status).toBe(404);
+  });
+
+  it("pauses, resumes and corrects reps from the watch", async () => {
+    ctx = await setup();
+    const { watch } = await startWithWatch(ctx);
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 })] });
+    let r = await watch.post("/watch/events", { events: [ev("pause")] });
+    expect(r.json.s.paused).toBe(true);
+    r = await watch.post("/watch/events", { events: [ev("resume"), ev("rep_corrected", { total: 1 })] });
+    expect(r.json.s.paused).toBe(false);
+    expect(r.json.s.reps).toBe(1);
+  });
+
   it("sends the whole program in a short form", async () => {
     ctx = await setup();
     const { watch } = await startWithWatch(ctx);

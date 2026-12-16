@@ -23,6 +23,8 @@ class Client {
     private var _busy = false;
     private var _timer = null;
     private var _ticks = 0;
+    private var _listOpen = false;       // workout list on screen
+    private var _listDismissed = false;  // user closed it: do not reopen on its own
 
     function start() {
         _token = Application.Storage.getValue("token");
@@ -65,13 +67,19 @@ class Client {
 
     function primary() as Void {
         if (state == null) {
-            if (_token == null && !_busy) {
-                WatchUi.pushView(new WatchUi.TextPicker(""), new CodeDelegate(self), WatchUi.SLIDE_UP);
+            if (_token == null) {
+                var kv = new KeypadView();
+                WatchUi.pushView(kv, new KeypadDelegate(kv, self), WatchUi.SLIDE_UP);
+            } else if (!_busy && !_listOpen) {
+                _listDismissed = false;
+                openList();
             }
             return;
         }
         var phase = state["phase"];
-        if (phase.equals("ready")) {
+        if (state["paused"]) {
+            push("resume", null);
+        } else if (phase.equals("ready")) {
             push("set_started", null);
         } else if (phase.equals("set")) {
             localReps += 1;
@@ -84,6 +92,79 @@ class Client {
     function endSet() as Void {
         if (state != null && state["phase"].equals("set")) {
             push("set_finished", null);
+        }
+    }
+
+    // Menu (long press): pause, finish the set, correct the reps, end the workout.
+    function showActions() as Void {
+        if (state == null || state["phase"].equals("finished")) {
+            return;
+        }
+        var menu = new WatchUi.Menu2({ :title => "Actions" });
+        menu.addItem(new WatchUi.MenuItem("Finir la serie", null, "finish", {}));
+        menu.addItem(new WatchUi.MenuItem(state["paused"] ? "Reprendre" : "Pause", null, "pause", {}));
+        menu.addItem(new WatchUi.MenuItem("Reps -1", null, "minus", {}));
+        menu.addItem(new WatchUi.MenuItem("Reps +1", null, "plus", {}));
+        menu.addItem(new WatchUi.MenuItem("Finir la seance", null, "stop", {}));
+        WatchUi.pushView(menu, new ActionsDelegate(self), WatchUi.SLIDE_UP);
+    }
+
+    function action(id) as Void {
+        if (state == null) {
+            return;
+        }
+        if (id.equals("finish")) {
+            endSet();
+        } else if (id.equals("pause")) {
+            push(state["paused"] ? "resume" : "pause", null);
+        } else if (id.equals("minus") || id.equals("plus")) {
+            if (state["phase"].equals("set")) {
+                var n = localReps + (id.equals("plus") ? 1 : -1);
+                localReps = (n < 0) ? 0 : n;
+                push("rep_corrected", localReps);
+            }
+        } else if (id.equals("stop")) {
+            push("workout_finished", null);
+        }
+    }
+
+    // ---- workout list ----
+
+    private function openList() {
+        if (_busy) {
+            return;
+        }
+        _busy = true;
+        call("/watch/workouts", null, method(:onWorkouts));
+    }
+
+    function onWorkouts(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        _busy = false;
+        if (code == 200 && data instanceof Dictionary) {
+            var list = data["w"];
+            if (list.size() == 0) {
+                message = "Aucune seance sur le site";
+                return;
+            }
+            var menu = new WatchUi.Menu2({ :title => "Seance" });
+            for (var i = 0; i < list.size(); i += 1) {
+                menu.addItem(new WatchUi.MenuItem(list[i]["n"], null, list[i]["id"], {}));
+            }
+            _listOpen = true;
+            WatchUi.pushView(menu, new ListDelegate(self), WatchUi.SLIDE_UP);
+        } else {
+            failed(code);
+        }
+    }
+
+    // chosen is the workout id, or null when the list was closed without a choice.
+    function listClosed(chosen) as Void {
+        _listOpen = false;
+        if (chosen == null) {
+            _listDismissed = true;
+        } else if (_token != null && !_busy) {
+            _busy = true;
+            call("/watch/start", { "workoutId" => chosen }, method(:onState));
         }
     }
 
@@ -153,6 +234,9 @@ class Client {
             message = null;
         } else {
             failed(code);
+            if (code == 409 && !_listOpen && !_listDismissed) {
+                openList();
+            }
         }
     }
 
@@ -195,9 +279,9 @@ class Client {
         }
     }
 
-    // The pairing code is typed on the watch (settings are not reachable for a sideloaded app).
+    // The pairing code (6 digits) is typed on the watch keypad.
     function codeEntered(text as String) as Void {
-        Application.Storage.setValue("code", text.toUpper());
+        Application.Storage.setValue("code", text);
         poll();
     }
 
@@ -211,7 +295,7 @@ class Client {
         } else if (code == 409) {
             state = null;
             _queue = [];
-            message = "Lancer la seance sur le site";
+            message = "Appui : choisir une seance";
         } else {
             message = "Hors ligne";
         }

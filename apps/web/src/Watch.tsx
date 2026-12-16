@@ -148,7 +148,7 @@ export function WatchSimulator() {
       <div className="watch-wrap">
         <div className="watch"><div className="screen">
           <p>Entre le code d'appairage affiché sur le site (« Appareils »).</p>
-          <input className="code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value)} placeholder="K7P4QX" />
+          <input className="code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" inputMode="numeric" />
           <button onClick={pair} disabled={code.length < 4}>Appairer</button>
           {msg && <p className="error">{msg}</p>}
         </div></div>

@@ -16,9 +16,9 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Menu (long press): end the set by hand.
+    // Menu (long press): pause, finish the set, correct reps, end the workout.
     function onMenu() as Boolean {
-        _client.endSet();
+        _client.showActions();
         WatchUi.requestUpdate();
         return true;
     }
