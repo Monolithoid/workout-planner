@@ -3,8 +3,8 @@
 Connect IQ app (Monkey C) for the Garmin Venu 3. It talks to the server through the HTTP/JSON
 protocol described in `docs/protocole-montre.md`.
 
-Current scope (minimal version): pairing by code, current set / reps / rest displayed,
-+1 rep, end of set, skip rest. Events stay queued with their ids until the server
+Current scope: pairing by numeric code, choosing and starting a workout, current set / reps /
+rest displayed, +1 rep, end of set, skip rest, pause, reps correction, end of workout. Events stay queued with their ids until the server
 acknowledges them, so a network cut never loses or doubles a rep. Not done yet: heart rate,
 loading the whole program for offline use.
 
@@ -34,10 +34,14 @@ monkeydo bin/workout.prg venu3
 
 ## Pair and use
 
-1. On the site, start a session and open **Appairer une montre** to get a one-time code.
-2. On the watch, tap (or press START) and type the code with the on-screen keyboard.
-3. Controls: START or tap = main action (start the set, +1 rep, skip rest); Menu (long press)
-   = end the set. The site shows the same state.
+1. On the site, open **Appairer une montre** to get a one-time 6-digit code.
+2. On the watch, tap and type the code on the numeric keypad (`<` deletes, `x` cancels; the
+   sixth digit sends it).
+3. With no session running, the watch lists your workouts: pick one to start it. (A workout
+   started on the site shows up on the watch by itself.)
+4. During the workout: START or tap = main action (start the set, +1 rep, skip rest, resume
+   after a pause). Menu (long press) opens the actions: finish the set, pause / resume,
+   reps -1 / +1 (corrects the count), end the workout. The site shows the same state.
 
 ## Install on the watch (sideload)
 

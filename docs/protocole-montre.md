@@ -43,7 +43,7 @@ GET /watch/workouts
 POST /watch/start
 {"workoutId":"<workoutId>"}
 -> 200 {"rev":1,"s":{ ...state, see below }}
--> 404 {"error":"not_found"}              (unknown workout)
+-> 404 {"error":"workout_not_found"}      (unknown workout)
 -> 409 {"error":"session_already_active"}
 ```
 
