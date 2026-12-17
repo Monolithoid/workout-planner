@@ -3,6 +3,7 @@ import { equipmentCategories, equipmentToDoc, feasibleSideLoads, type Equipment,
 import { ApiError, api, type Home, type HomeSummary } from "./api";
 import { promptDialog, confirmDialog } from "./Dialog";
 import { copy } from "./Import";
+import { IconButton } from "./Icons";
 
 export const CATEGORY_LABEL: Record<EquipmentCategory, string> = {
   bench_support: "Bancs et supports",
@@ -38,7 +39,8 @@ export function Homes() {
             <strong>{h.name}</strong>
             <span className="row">
               <span className="tag">{h.role === "owner" ? "à moi" : "partagée"}</span>
-              <button onClick={() => void api.home(h.id).then(setOpen)}>Ouvrir</button>
+              <IconButton icon="gear" label="Ouvrir" onClick={() => void api.home(h.id).then(setOpen)} />
+              {h.role === "owner" && <IconButton icon="trash" kind="danger" label="Supprimer" onClick={() => void confirmDialog(`Supprimer la maison « ${h.name} » ?`, { okLabel: "Supprimer", danger: true }).then((yes) => yes && api.deleteHome(h.id).then(load))} />}
             </span>
           </li>
         ))}
