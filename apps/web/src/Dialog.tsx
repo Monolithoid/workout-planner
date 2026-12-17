@@ -20,10 +20,10 @@ export function confirmDialog(message: string, opts: { okLabel?: string; danger?
   return new Promise((resolve) => show({ message, okLabel: opts.okLabel ?? "Confirmer", danger: opts.danger ?? false, input: null, resolve: (v) => resolve(v === true) }));
 }
 
-/** Resolves to the trimmed text, or null when cancelled or empty (with `allowEmpty`, an empty text gives ""). */
-export function promptDialog(message: string, value = "", okLabel = "OK", allowEmpty = false): Promise<string | null> {
+/** Resolves to the trimmed text, or null when cancelled or empty. */
+export function promptDialog(message: string, value = "", okLabel = "OK"): Promise<string | null> {
   return new Promise((resolve) =>
-    show({ message, okLabel, danger: false, input: { value }, resolve: (v) => resolve(typeof v === "string" && (allowEmpty || v.trim()) ? v.trim() : null) }),
+    show({ message, okLabel, danger: false, input: { value }, resolve: (v) => resolve(typeof v === "string" && v.trim() ? v.trim() : null) }),
   );
 }
 

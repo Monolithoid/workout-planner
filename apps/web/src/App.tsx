@@ -5,7 +5,7 @@ import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
-import { DialogHost, confirmDialog, promptDialog } from "./Dialog";
+import { DialogHost, confirmDialog } from "./Dialog";
 import { Icon, IconButton, type IconName } from "./Icons";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
@@ -13,8 +13,8 @@ import { LiveScreen } from "./Live";
 import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
-type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import";
-const TABS: [Tab, string, IconName][] = [["live", "En direct", "live"], ["workouts", "Séances", "clip"], ["homes", "Maisons et matériel", "house"], ["import", "Importer", "import"], ["history", "Historique", "history"], ["devices", "Appareils", "watch"], ["watch", "Montre (simulateur)", "sim"], ["admin", "Administration", "shield"]];
+type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import" | "settings";
+const TABS: [Tab, string, IconName][] = [["live", "En direct", "live"], ["workouts", "Séances", "clip"], ["homes", "Maisons et matériel", "house"], ["import", "Importer", "import"], ["history", "Historique", "history"], ["devices", "Appareils", "watch"], ["watch", "Montre (simulateur)", "sim"], ["settings", "Réglages", "gear"], ["admin", "Administration", "shield"]];
 /** Tabs only the administrator sees. */
 const ADMIN_ONLY: Tab[] = ["watch", "admin"];
 
@@ -74,9 +74,6 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
             <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
             <span>{me.nickname ?? me.name ?? me.email}</span>
           </span>
-          <button className="ghost" onClick={() => void promptDialog("Surnom affiché sur le site (vide : ton nom Google)", me.nickname ?? "", "Enregistrer", true).then((v) => { if (v !== null) void api.setNickname(v || null).then(onMe); })}>
-            Changer mon surnom
-          </button>
           <button className="ghost" onClick={onLogout}>Se déconnecter</button>
         </div>
         <small>Suggestions générales, pas un avis médical.</small>
@@ -89,6 +86,7 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
         {tab === "devices" && <Devices />}
+        {tab === "settings" && <Settings me={me} onMe={onMe} />}
         {tab === "admin" && <Admin myEmail={me.email} />}
       </main>
     </>
@@ -217,6 +215,26 @@ function History() {
         </li>
       ))}
     </ul>
+    </>
+  );
+}
+
+function Settings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
+  const [nick, setNick] = useState(me.nickname ?? "");
+  const [saved, setSaved] = useState(false);
+  const save = () => void api.setNickname(nick.trim() || null).then((m) => { onMe(m); setNick(m.nickname ?? ""); setSaved(true); });
+  return (
+    <>
+      <h2>Réglages</h2>
+      <label className="sens">
+        Surnom
+        <span className="who">
+          <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
+          <input value={nick} maxLength={40} placeholder={me.name ?? me.email} onChange={(e) => { setNick(e.target.value); setSaved(false); }} onKeyDown={(e) => e.key === "Enter" && save()} />
+          <button disabled={nick.trim() === (me.nickname ?? "")} onClick={save}>Enregistrer</button>
+        </span>
+        <small>Affiché dans le menu à la place de ton nom Google. Vide : ton nom Google.{saved && " Enregistré."}</small>
+      </label>
     </>
   );
 }
