@@ -122,6 +122,27 @@ describe("timed sets", () => {
   });
 });
 
+describe("room of an exercise", () => {
+  it("is read from JSON and from Markdown, and written back", () => {
+    const fromJson = ok<{ workout: { exercises: { room?: string }[] } }>(parseWorkoutJson(JSON.stringify(exampleWorkout)));
+    expect(fromJson.workout.exercises.map((e) => e.room)).toEqual(["garage", "hallway", "living room"]);
+    const md = workoutToMarkdown("T", fromJson.workout as never);
+    expect(md).toContain("Pièce: garage");
+    const back = ok<{ workout: { exercises: { room?: string }[] } }>(parseWorkoutMarkdown(md));
+    expect(back.workout.exercises.map((e) => e.room)).toEqual(["garage", "hallway", "living room"]);
+    expect(workoutToDoc("T", back.workout as never).exercises[1]!.room).toBe("hallway");
+  });
+  it("is optional, and refused in the sheet header", () => {
+    expect(parseWorkoutMarkdown("# T\n## A\n\n| Reps | Repos |\n|---|---|\n| 5 | 60 s |\n").ok).toBe(true);
+    const r = parseWorkoutMarkdown("# T\nPièce: garage\n## A\n\n| Reps | Repos |\n|---|---|\n| 5 | 60 s |\n");
+    expect(r.ok).toBe(false);
+  });
+  it("is explained to the AI in the specification and the prompt", () => {
+    expect(FORMAT_SPEC_MD).toContain("`room`");
+    expect(AI_PROMPT_FR).toContain("pièce");
+  });
+});
+
 describe("rest durations", () => {
   it.each([["90", 90], ["90 s", 90], ["2 min", 120], ["1 min 30", 90], ["1m30", 90], ["1:30", 90], ["0", 0]])("%s", (t, s) => {
     expect(parseRest(t as string)).toBe(s);

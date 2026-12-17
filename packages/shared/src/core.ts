@@ -13,6 +13,8 @@ export const exerciseSchema = z.object({
   name: z.string().min(1).max(80),
   /** Technique cues, intent of the exercise. Shown, never used by the session. */
   notes: z.string().max(500).optional(),
+  /** Where the exercise is done: the room (as named in the home's equipment) where its equipment is. */
+  room: z.string().min(1).max(60).optional(),
   sets: z.array(setSchema).min(1).max(30),
 });
 export const workoutSchema = z.object({

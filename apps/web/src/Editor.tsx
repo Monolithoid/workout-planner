@@ -57,6 +57,7 @@ export function Editor({ initial, onDone }: { initial: Workout | null; onDone: (
             <button className="ghost" disabled={i === 0} onClick={() => setExercises((xs) => { const c = [...xs]; [c[i - 1], c[i]] = [c[i]!, c[i - 1]!]; return c; })}>↑</button>
             <button className="ghost danger" disabled={exercises.length === 1} onClick={() => setExercises((xs) => xs.filter((_, j) => j !== i))}>Supprimer</button>
           </div>
+          <input value={ex.room ?? ""} maxLength={60} onChange={(e) => patchEx(i, (x) => { const { room: _d, ...rest } = x; return e.target.value ? { ...rest, room: e.target.value } : rest; })} placeholder="Pièce où se fait l'exercice (optionnel)" />
           <input value={ex.notes ?? ""} onChange={(e) => patchEx(i, (x) => { const { notes: _d, ...rest } = x; return e.target.value ? { ...rest, notes: e.target.value } : rest; })} placeholder="Consignes de l'exercice (optionnel)" />
           <table>
             <thead><tr><th>Série</th><th>Reps</th><th>Durée (s)</th><th>Charge (kg)</th><th>Repos (s)</th><th>Note</th><th /></tr></thead>
