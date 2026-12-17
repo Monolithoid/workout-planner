@@ -128,3 +128,4 @@ button.tab { display:flex; align-items:center; gap:.8rem; }
 
 .who { display:flex; align-items:center; gap:.5rem; }
 .avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; background:var(--line); color:var(--fg); display:inline-flex; align-items:center; justify-content:center; font-weight:600; }
+.brand { display:flex; align-items:center; gap:.7rem; padding:.2rem .2rem .8rem; margin-bottom:.4rem; border-bottom:1px solid var(--line); font-size:1.2rem; }

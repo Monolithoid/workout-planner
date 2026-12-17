@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { HeartRateChart } from "./HeartRateChart";
-import { api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
+import { ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
-import { DialogHost, confirmDialog, promptDialog } from "./Dialog";
+import { DialogHost, confirmDialog } from "./Dialog";
 import { Icon, IconButton, type IconName } from "./Icons";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
@@ -13,8 +13,8 @@ import { LiveScreen } from "./Live";
 import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
-type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import";
-const TABS: [Tab, string, IconName][] = [["live", "En direct", "live"], ["workouts", "Séances", "clip"], ["homes", "Maisons et matériel", "house"], ["import", "Importer", "import"], ["history", "Historique", "history"], ["devices", "Appareils", "watch"], ["watch", "Montre (simulateur)", "sim"], ["admin", "Administration", "shield"]];
+type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import" | "settings";
+const TABS: [Tab, string, IconName][] = [["live", "En direct", "live"], ["workouts", "Séances", "clip"], ["homes", "Maisons et matériel", "house"], ["import", "Importer", "import"], ["history", "Historique", "history"], ["devices", "Appareils", "watch"], ["watch", "Montre (simulateur)", "sim"], ["settings", "Réglages", "gear"], ["admin", "Administration", "shield"]];
 /** Tabs only the administrator sees. */
 const ADMIN_ONLY: Tab[] = ["watch", "admin"];
 
@@ -63,6 +63,7 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <nav className={menu ? "drawer open" : "drawer"} aria-hidden={!menu}>
+        <div className="brand"><img src="/logo.png" alt="" width={40} height={40} /><strong>MonoLift</strong></div>
         {tabs.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => go(id)} tabIndex={menu ? 0 : -1}>
             <Icon name={icon} size={24} />
@@ -74,9 +75,6 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
             <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
             <span>{me.nickname ?? me.name ?? me.email}</span>
           </span>
-          <button className="ghost" onClick={() => void promptDialog("Surnom affiché sur le site (vide : ton nom Google)", me.nickname ?? "", "Enregistrer", true).then((v) => { if (v !== null) void api.setNickname(v || null).then(onMe); })}>
-            Changer mon surnom
-          </button>
           <button className="ghost" onClick={onLogout}>Se déconnecter</button>
         </div>
         <small>Suggestions générales, pas un avis médical.</small>
@@ -89,6 +87,7 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
         {tab === "devices" && <Devices />}
+        {tab === "settings" && <Settings me={me} onMe={onMe} onDeleted={onLogout} />}
         {tab === "admin" && <Admin myEmail={me.email} />}
       </main>
     </>
@@ -217,6 +216,33 @@ function History() {
         </li>
       ))}
     </ul>
+    </>
+  );
+}
+
+function Settings({ me, onMe, onDeleted }: { me: Me; onMe: (m: Me) => void; onDeleted: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [nick, setNick] = useState(me.nickname ?? "");
+  const [saved, setSaved] = useState(false);
+  const save = () => void api.setNickname(nick.trim() || null).then((m) => { onMe(m); setNick(m.nickname ?? ""); setSaved(true); });
+  return (
+    <>
+      <h2>Réglages</h2>
+      <label className="sens">
+        Surnom
+        <span className="who">
+          <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
+          <input value={nick} maxLength={40} placeholder={me.name ?? me.email} onChange={(e) => { setNick(e.target.value); setSaved(false); }} onKeyDown={(e) => e.key === "Enter" && save()} />
+          <button disabled={nick.trim() === (me.nickname ?? "")} onClick={save}>Enregistrer</button>
+        </span>
+        <small>Affiché dans le menu à la place de ton nom Google. Vide : ton nom Google.{saved && " Enregistré."}</small>
+      </label>
+      <h3>Supprimer mon compte</h3>
+      <p className="hint">Efface définitivement tes séances, ton historique, tes maisons, tes montres et ton accès. Pour revenir, il faudra être réinvité.</p>
+      {error && <p className="error">{error}</p>}
+      <button className="ghost danger" onClick={() => void confirmDialog("Supprimer définitivement ton compte et toutes tes données ?", { okLabel: "Supprimer mon compte", danger: true }).then((yes) => {
+        if (yes) api.deleteAccount().then(onDeleted).catch((e: unknown) => setError(e instanceof ApiError && e.code === "last_admin" ? "Tu es le dernier administrateur actif : nomme-en un autre d'abord." : "Suppression impossible."));
+      })}>Supprimer mon compte</button>
     </>
   );
 }

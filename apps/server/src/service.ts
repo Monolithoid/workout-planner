@@ -145,6 +145,31 @@ export class Service {
     this.db.prepare("DELETE FROM users WHERE id = ?").run(id);
   }
 
+  /** A user deletes their own account and everything that belongs to it. The last active admin cannot leave. */
+  deleteOwnAccount(id: string) {
+    const r = this.userRow(id);
+    if (r.role === "admin") {
+      const others = this.db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id <> ?").get(id) as { n: number };
+      if (others.n === 0) throw new HttpError(409, "last_admin");
+    }
+    const run = (sql: string) => this.db.prepare(sql).run(id);
+    this.db.exec("BEGIN");
+    try {
+      run("DELETE FROM events WHERE session_id IN (SELECT id FROM sessions WHERE user_id = ?)");
+      run("DELETE FROM sessions WHERE user_id = ?");
+      run("DELETE FROM workouts WHERE user_id = ?");
+      run("DELETE FROM devices WHERE user_id = ?");
+      run("DELETE FROM pairing_codes WHERE user_id = ?");
+      run("DELETE FROM home_members WHERE user_id = ?");
+      run("DELETE FROM homes WHERE owner_id = ?"); // its members go with it
+      run("DELETE FROM users WHERE id = ?"); // sign-in sessions cascade
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+
   createLoginAttempt(state: string, nonce: string, verifier: string) {
     const t = this.now();
     this.db.prepare("DELETE FROM login_attempts WHERE expires_at < ?").run(t);

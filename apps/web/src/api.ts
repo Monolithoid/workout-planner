@@ -59,6 +59,7 @@ export const api = {
   addMember: (id: string, email: string) => call<Home>("POST", `/api/homes/${id}/members`, { email }),
   removeMember: (id: string, userId: string) => call<void>("DELETE", `/api/homes/${id}/members/${userId}`),
   me: () => call<Me>("GET", "/api/me"),
+  deleteAccount: () => call<void>("DELETE", "/api/me"),
   setNickname: (nickname: string | null) => call<Me>("PATCH", "/api/me", { nickname }),
   logout: () => call<void>("POST", "/auth/logout"),
   users: () => call<{ users: AdminUser[] }>("GET", "/api/admin/users").then((r) => r.users),
