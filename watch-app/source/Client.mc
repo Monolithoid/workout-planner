@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Attention;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.PersistedContent;
@@ -59,6 +60,10 @@ class Client {
 
     function onTick() as Void {
         _ticks += 1;
+        // Arm movements turn the display off: keep it lit while a set runs or is being confirmed.
+        if ((_confirming || (state != null && state["phase"].equals("set"))) && Attention has :backlight) {
+            Attention.backlight(true);
+        }
         if (_ticks % 3 == 0) {
             poll();
         }
