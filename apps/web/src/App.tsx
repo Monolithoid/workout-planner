@@ -5,7 +5,7 @@ import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
 import { DialogHost, confirmDialog } from "./Dialog";
-import { IconButton } from "./Icons";
+import { Icon, IconButton, type IconName } from "./Icons";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
 import { LiveScreen } from "./Live";
@@ -13,7 +13,9 @@ import { useLive } from "./live";
 import { WatchSimulator } from "./Watch";
 
 type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import";
-const TABS: [Tab, string][] = [["workouts", "Séances"], ["homes", "Maisons et matériel"], ["import", "Importer"], ["live", "En direct"], ["history", "Historique"], ["devices", "Appareils"], ["watch", "Montre (simulateur)"], ["admin", "Administration"]];
+const TABS: [Tab, string, IconName][] = [["live", "En direct", "live"], ["workouts", "Séances", "clip"], ["homes", "Maisons et matériel", "house"], ["import", "Importer", "import"], ["history", "Historique", "history"], ["devices", "Appareils", "watch"], ["watch", "Montre (simulateur)", "sim"], ["admin", "Administration", "shield"]];
+/** Tabs only the administrator sees. */
+const ADMIN_ONLY: Tab[] = ["watch", "admin"];
 
 /** Signed-out screen, or the app once /api/me answers. */
 export function App() {
@@ -41,7 +43,7 @@ function Login() {
 }
 
 function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
-  const tabs = TABS.filter(([id]) => id !== "admin" || me.role === "admin");
+  const tabs = TABS.filter(([id]) => !ADMIN_ONLY.includes(id) || me.role === "admin");
   const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
   const [menu, setMenu] = useState(false);
   const live = useLive();
@@ -60,8 +62,9 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <nav className={menu ? "drawer open" : "drawer"} aria-hidden={!menu}>
-        {tabs.map(([id, label]) => (
+        {tabs.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => go(id)} tabIndex={menu ? 0 : -1}>
+            <Icon name={icon} size={24} />
             {label}{id === "live" && active ? " ●" : ""}
           </button>
         ))}
