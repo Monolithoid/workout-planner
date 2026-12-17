@@ -99,6 +99,8 @@ export function openDb(path: string): DB {
   const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("active")) db.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
   if (!cols.includes("name")) db.exec("ALTER TABLE users ADD COLUMN name TEXT");
+  if (!cols.includes("nickname")) db.exec("ALTER TABLE users ADD COLUMN nickname TEXT");
+  if (!cols.includes("picture")) db.exec("ALTER TABLE users ADD COLUMN picture TEXT");
   if (!cols.includes("last_login_at")) db.exec("ALTER TABLE users ADD COLUMN last_login_at INTEGER");
   if (!cols.includes("rep_peaks")) db.exec("ALTER TABLE users ADD COLUMN rep_peaks INTEGER NOT NULL DEFAULT 2");
   if (!cols.includes("rep_gap_ds")) db.exec("ALTER TABLE users ADD COLUMN rep_gap_ds INTEGER NOT NULL DEFAULT 12");

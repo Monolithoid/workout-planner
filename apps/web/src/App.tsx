@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { HeartRateChart } from "./HeartRateChart";
 import { api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
+import { Avatar } from "./Avatar";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
-import { DialogHost, confirmDialog } from "./Dialog";
+import { DialogHost, confirmDialog, promptDialog } from "./Dialog";
 import { Icon, IconButton, type IconName } from "./Icons";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
@@ -25,7 +26,7 @@ export function App() {
   }, []);
   if (me === undefined) return null;
   if (me === null) return <Login />;
-  return <Shell me={me} onLogout={() => void api.logout().then(() => setMe(null))} />;
+  return <Shell me={me} onMe={setMe} onLogout={() => void api.logout().then(() => setMe(null))} />;
 }
 
 function Login() {
@@ -42,7 +43,7 @@ function Login() {
   );
 }
 
-function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
+function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout: () => void }) {
   const tabs = TABS.filter(([id]) => !ADMIN_ONLY.includes(id) || me.role === "admin");
   const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === location.hash.slice(1))?.[0] ?? "workouts");
   const [menu, setMenu] = useState(false);
@@ -69,7 +70,13 @@ function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </button>
         ))}
         <div className="account">
-          <span>{me.name ?? me.email}</span>
+          <span className="who">
+            <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
+            <span>{me.nickname ?? me.name ?? me.email}</span>
+          </span>
+          <button className="ghost" onClick={() => void promptDialog("Surnom affiché sur le site (vide : ton nom Google)", me.nickname ?? "", "Enregistrer", true).then((v) => { if (v !== null) void api.setNickname(v || null).then(onMe); })}>
+            Changer mon surnom
+          </button>
           <button className="ghost" onClick={onLogout}>Se déconnecter</button>
         </div>
         <small>Suggestions générales, pas un avis médical.</small>

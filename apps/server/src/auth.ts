@@ -105,7 +105,9 @@ export function registerAuth(app: FastifyInstance, service: Service, cfg: AuthCo
       if (!okIssuer || c.aud !== cfg.clientId || c.nonce !== attempt.nonce || !(exp * 1000 > Date.now()) || c.email_verified !== true || typeof c.email !== "string") {
         return fail("failed");
       }
-      const signed = service.signIn(c.email, typeof c.name === "string" ? c.name : null);
+      // Only an https picture is kept: it is shown in an <img> on the site.
+      const picture = typeof c.picture === "string" && c.picture.startsWith("https://") && c.picture.length <= 500 ? c.picture : null;
+      const signed = service.signIn(c.email, typeof c.name === "string" ? c.name : null, picture);
       if (!signed) return fail("denied"); // not on the guest list, or deactivated
       reply.header("set-cookie", [cookie(COOKIE, signed.token, 30 * DAY, secure), cookie(LOGIN_COOKIE, "", 0, secure)]);
       return reply.redirect("/");

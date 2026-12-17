@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type AdminUser } from "./api";
+import { Avatar } from "./Avatar";
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleString("fr-FR") : "jamais");
 
@@ -41,9 +42,9 @@ export function Admin({ myEmail }: { myEmail: string }) {
         {users?.map((u) => (
           <li key={u.id} className={u.active ? "" : "off"}>
             <span>
-              <strong>{u.email}</strong>
+              <span className="who"><Avatar picture={u.picture} label={u.nickname ?? u.name ?? u.email} /><strong>{u.email}</strong></span>
               <br />
-              <small className="hint">{u.name ? `${u.name} · ` : ""}dernière connexion : {when(u.lastLoginAt)}</small>
+              <small className="hint">{[u.nickname, u.name].filter(Boolean).join(" · ")}{u.nickname || u.name ? " · " : ""}dernière connexion : {when(u.lastLoginAt)}</small>
             </span>
             <span className="row">
               <span className="tag">{u.role === "admin" ? "admin" : "utilisateur"}</span>
