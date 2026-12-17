@@ -120,17 +120,22 @@ export function WatchSimulator() {
     }, 2200);
     return () => clearInterval(t);
   }, [auto, view?.phase, emit]);
+  // Refs keep the 5 s timer running: depending on `view` would restart it at every session update.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const bpmRef = useRef(bpm);
   useEffect(() => {
     if (!token) return;
     const t = setInterval(() => {
-      setBpm((b) => {
-        const next = Math.round(Math.min(175, Math.max(70, b + (view?.phase === "set" ? 4 : -3) + (Math.random() * 4 - 2))));
-        if (view) emit("heart_rate", { bpm: next });
-        return next;
-      });
+      const v = viewRef.current;
+      if (!v || v.phase === "finished") return;
+      const next = Math.round(Math.min(175, Math.max(70, bpmRef.current + (v.phase === "set" ? 4 : -3) + (Math.random() * 4 - 2))));
+      bpmRef.current = next;
+      setBpm(next);
+      emit("heart_rate", { bpm: next });
     }, 5000);
     return () => clearInterval(t);
-  }, [token, view?.phase, emit, view]);
+  }, [token, emit]);
 
   const pair = async () => {
     setMsg("");
