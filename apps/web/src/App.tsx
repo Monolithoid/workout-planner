@@ -70,6 +70,10 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
             {label}{id === "live" && active ? " ●" : ""}
           </button>
         ))}
+        <a className="tab strong" href="/format" target="_blank" rel="noreferrer" tabIndex={menu ? 0 : -1}>
+          <Icon name="format" size={24} />
+          Format d'import
+        </a>
         <div className="account">
           <span className="who">
             <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
