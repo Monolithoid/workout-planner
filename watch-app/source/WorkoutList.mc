@@ -114,6 +114,7 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
     private var _client as Client;
     private var _lastY = 0;
     private var _startY = 0;
+    private var _moved = false;  // the finger scrolled during this press: it is not a tap
     private var _done = false;   // a card was chosen: ignore the other touch events of the same press
 
     function initialize(view as WorkoutListView, client as Client) {
@@ -129,7 +130,11 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         var type = evt.getType();
         if (type == WatchUi.DRAG_TYPE_START) {
             _startY = y;
+            _moved = false;
         } else if (type == WatchUi.DRAG_TYPE_CONTINUE) {
+            var away = y - _startY;
+            if (away < 0) { away = -away; }
+            if (away >= System.getDeviceSettings().screenHeight / 30) { _moved = true; }
             _view.scrollBy((_lastY - y) * REF / System.getDeviceSettings().screenHeight);
         } else if (type == WatchUi.DRAG_TYPE_STOP) {
             var moved = y - _startY;
@@ -139,6 +144,21 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
             }
         }
         _lastY = y;
+        return true;
+    }
+
+    // On the real watch a press without any movement may arrive only as a release or a hold
+    // (no tap, no drag): choose the card under the finger unless the press scrolled.
+    function onRelease(evt as WatchUi.ClickEvent) as Boolean {
+        if (!_moved) {
+            choose(_view.cardAt(evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight));
+        }
+        _moved = false;
+        return true;
+    }
+
+    function onHold(evt as WatchUi.ClickEvent) as Boolean {
+        choose(_view.cardAt(evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight));
         return true;
     }
 
