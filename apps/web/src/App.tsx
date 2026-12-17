@@ -108,9 +108,9 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
             <span className="row">
               <IconButton icon="play" kind="main" label="Lancer" onClick={() => start(w.id)} />
               <IconButton icon="gear" label="Modifier" onClick={() => void api.workout(w.id).then(setEditing)} />
-              <button className="ghost" onClick={() => void api.duplicate(w.id).then(load)}>Dupliquer</button>
-              <button className="ghost" title="Copier en JSON" onClick={() => void api.workout(w.id).then((x) => copy(JSON.stringify(workoutToDoc(x.name, x.workout), null, 2))).then((ok) => setNote(ok ? `« ${w.name} » copiée en JSON.` : "Copie impossible."))}>JSON</button>
-              <button className="ghost" title="Copier en Markdown" onClick={() => void api.workout(w.id).then((x) => copy(workoutToMarkdown(x.name, x.workout))).then((ok) => setNote(ok ? `« ${w.name} » copiée en Markdown.` : "Copie impossible."))}>Markdown</button>
+              <IconButton icon="copy" label="Dupliquer" onClick={() => void api.duplicate(w.id).then(load)} />
+              <IconButton icon="json" label="Copier en JSON" onClick={() => void api.workout(w.id).then((x) => copy(JSON.stringify(workoutToDoc(x.name, x.workout), null, 2))).then((ok) => setNote(ok ? `« ${w.name} » copiée en JSON.` : "Copie impossible."))} />
+              <IconButton icon="markdown" label="Copier en Markdown" onClick={() => void api.workout(w.id).then((x) => copy(workoutToMarkdown(x.name, x.workout))).then((ok) => setNote(ok ? `« ${w.name} » copiée en Markdown.` : "Copie impossible."))} />
               <IconButton icon="trash" kind="danger" label="Supprimer" onClick={() => void confirmDialog(`Supprimer « ${w.name} » ?`, { okLabel: "Supprimer", danger: true }).then((yes) => yes && api.remove(w.id).then(load))} />
             </span>
           </li>
@@ -190,7 +190,7 @@ function History() {
             {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
           </span>
-          {h.heartRateAvg ? <button className="ghost" onClick={() => toggle(h.id)}>{open === h.id ? "Masquer ♥" : "Courbe ♥"}</button> : null}
+          {h.heartRateAvg ? <IconButton icon="pulse" label={open === h.id ? "Masquer la courbe" : "Courbe"} onClick={() => toggle(h.id)} /> : null}
           <IconButton
             icon="trash"
             kind="danger"
@@ -201,7 +201,7 @@ function History() {
               })
             }
           />
-          <button className="ghost" onClick={() => setLoadsFor(loadsFor === h.id ? null : h.id)}>{loadsFor === h.id ? "Masquer charges" : "Charges"}</button>
+          <IconButton icon="weight" label={loadsFor === h.id ? "Masquer les poids" : "Poids"} onClick={() => setLoadsFor(loadsFor === h.id ? null : h.id)} />
           {loadsFor === h.id && <LoadsEditor item={h} onSaved={load} />}
           {open === h.id && (detail?.id === h.id ? <HeartRateChart d={detail} /> : <p className="hint">Chargement…</p>)}
         </li>
