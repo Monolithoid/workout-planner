@@ -5,6 +5,7 @@ import { Admin } from "./Admin";
 import { Editor } from "./Editor";
 import { Homes } from "./Homes";
 import { DialogHost, confirmDialog } from "./Dialog";
+import { IconButton } from "./Icons";
 import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
 import { LiveScreen } from "./Live";
@@ -105,12 +106,12 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
           <li key={w.id}>
             <strong>{w.name}</strong>
             <span className="row">
-              <button onClick={() => start(w.id)}>Lancer</button>
-              <button className="ghost" onClick={() => void api.workout(w.id).then(setEditing)}>Modifier</button>
+              <IconButton icon="play" kind="main" label="Lancer" onClick={() => start(w.id)} />
+              <IconButton icon="gear" label="Modifier" onClick={() => void api.workout(w.id).then(setEditing)} />
               <button className="ghost" onClick={() => void api.duplicate(w.id).then(load)}>Dupliquer</button>
               <button className="ghost" title="Copier en JSON" onClick={() => void api.workout(w.id).then((x) => copy(JSON.stringify(workoutToDoc(x.name, x.workout), null, 2))).then((ok) => setNote(ok ? `« ${w.name} » copiée en JSON.` : "Copie impossible."))}>JSON</button>
               <button className="ghost" title="Copier en Markdown" onClick={() => void api.workout(w.id).then((x) => copy(workoutToMarkdown(x.name, x.workout))).then((ok) => setNote(ok ? `« ${w.name} » copiée en Markdown.` : "Copie impossible."))}>Markdown</button>
-              <button className="ghost danger" onClick={() => void confirmDialog(`Supprimer « ${w.name} » ?`, { okLabel: "Supprimer", danger: true }).then((yes) => yes && api.remove(w.id).then(load))}>Supprimer</button>
+              <IconButton icon="trash" kind="danger" label="Supprimer" onClick={() => void confirmDialog(`Supprimer « ${w.name} » ?`, { okLabel: "Supprimer", danger: true }).then((yes) => yes && api.remove(w.id).then(load))} />
             </span>
           </li>
         ))}
@@ -190,16 +191,16 @@ function History() {
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
           </span>
           {h.heartRateAvg ? <button className="ghost" onClick={() => toggle(h.id)}>{open === h.id ? "Masquer ♥" : "Courbe ♥"}</button> : null}
-          <button
-            className="ghost danger"
+          <IconButton
+            icon="trash"
+            kind="danger"
+            label="Supprimer"
             onClick={() =>
               void confirmDialog(`Supprimer « ${h.workoutName} » de l'historique ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
                 if (yes) void api.deleteSession(h.id).then(load);
               })
             }
-          >
-            Supprimer
-          </button>
+          />
           <button className="ghost" onClick={() => setLoadsFor(loadsFor === h.id ? null : h.id)}>{loadsFor === h.id ? "Masquer charges" : "Charges"}</button>
           {loadsFor === h.id && <LoadsEditor item={h} onSaved={load} />}
           {open === h.id && (detail?.id === h.id ? <HeartRateChart d={detail} /> : <p className="hint">Chargement…</p>)}
@@ -249,16 +250,16 @@ function Devices() {
               {d.revoked ? "révoqué" : d.lastSeenAt ? `vu ${new Date(d.lastSeenAt).toLocaleString("fr-FR")}` : "jamais vu"}
               {!d.revoked && <button className="ghost danger" onClick={() => void api.revoke(d.id).then(load)}>Révoquer</button>}
               {d.revoked && (
-                <button
-                  className="ghost danger"
+                <IconButton
+            icon="trash"
+            kind="danger"
+            label="Supprimer"
                   onClick={() =>
                     void confirmDialog(`Supprimer « ${d.name} » de la liste ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
                       if (yes) void api.forgetDevice(d.id).then(load);
                     })
-                  }
-                >
-                  Supprimer
-                </button>
+            }
+          />
               )}
             </span>
           </li>
