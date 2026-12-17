@@ -3,7 +3,7 @@ import { HeartRateChart } from "./HeartRateChart";
 import { ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
-import { Editor } from "./Editor";
+import { TextEditor } from "./TextEditor";
 import { Homes } from "./Homes";
 import { DialogHost, confirmDialog } from "./Dialog";
 import { Icon, IconButton, type IconName } from "./Icons";
@@ -100,20 +100,20 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
 
 function Workouts({ onStarted }: { onStarted: () => void }) {
   const [list, setList] = useState<WorkoutSummary[] | null>(null);
-  const [editing, setEditing] = useState<Workout | "new" | null>(null);
+  const [editing, setEditing] = useState<Workout | null>(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const load = useCallback(() => void api.workouts().then(setList).catch(() => setError("Impossible de charger les séances.")), []);
   useEffect(load, [load]);
 
-  if (editing) return <Editor initial={editing === "new" ? null : editing} onDone={() => { setEditing(null); load(); }} />;
+  if (editing) return <TextEditor initial={editing} onDone={() => { setEditing(null); load(); }} />;
   const start = (id: string) => api.start(id).then(onStarted).catch((e: Error) => setError(e.message === "session_already_active" ? "Une séance est déjà en cours." : "Démarrage impossible."));
   return (
     <>
-      <div className="row"><h2>Mes séances</h2><button onClick={() => setEditing("new")}>+ Nouvelle séance</button></div>
+      <h2>Mes séances</h2>
       {error && <p className="error">{error}</p>}
       {note && <p className="ok">{note}</p>}
-      {list?.length === 0 && <p className="empty">Aucune séance pour l'instant.</p>}
+      {list?.length === 0 && <p className="empty">Aucune séance pour l'instant. Importe-en une depuis « Importer ».</p>}
       <ul className="cards">
         {list?.map((w) => (
           <li key={w.id}>
