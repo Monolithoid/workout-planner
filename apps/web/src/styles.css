@@ -124,3 +124,4 @@ button.danger-fill { background:var(--bad); color:#fff; }
 button.icon { display:inline-flex; align-items:center; justify-content:center; width:2.75rem; height:2.75rem; padding:0; background:transparent; color:var(--fg); border:1px solid var(--line); }
 button.icon.main { background:var(--acc); color:#06210f; border:0; }
 button.icon.danger { color:var(--bad); border-color:var(--bad); }
+button.tab { display:flex; align-items:center; gap:.8rem; }
