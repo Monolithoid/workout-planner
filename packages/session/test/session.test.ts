@@ -176,3 +176,32 @@ describe("heart rate samples and set times", () => {
     expect(s.setStartedAt).toBeNull();
   });
 });
+
+describe("timed set", () => {
+  const timed: Workout = { exercises: [{ name: "Plank", sets: [{ reps: 1, durationSec: 30, restSec: 45 }, { reps: 1, durationSec: 30, restSec: 45 }] }] };
+  const started = () => run(createSession(timed), [{ type: "set_started" }, T0]);
+
+  it("counts down from the start and stays there at zero until the user confirms", () => {
+    const s = started();
+    expect(view(s, T0).targetDurationSec).toBe(30);
+    expect(view(s, T0 + 10_000).effortRemainingSec).toBe(20);
+    const late = tick(s, T0 + 90_000);
+    expect(late.phase).toBe("set");
+    expect(view(late, T0 + 90_000).effortRemainingSec).toBe(0);
+  });
+  it("ends on confirmation, counted as one done set, then rests", () => {
+    const s = run(started(), [{ type: "set_finished" }, T0 + 31_000]);
+    expect(s.phase).toBe("rest");
+    expect(s.completed[0]).toMatchObject({ reps: 1, endedBy: "manual" });
+  });
+  it("ignores reps, and keeps the remaining time through a pause", () => {
+    const s = run(started(), [{ type: "rep", total: 1 }, T0 + 1000], [{ type: "pause" }, T0 + 10_000]);
+    expect(s.phase).toBe("set");
+    expect(view(s, T0 + 50_000).effortRemainingSec).toBe(20);
+    const r = run(s, [{ type: "resume" }, T0 + 50_000]);
+    expect(view(r, T0 + 55_000).effortRemainingSec).toBe(15);
+  });
+  it("a normal set has no timer", () => {
+    expect(view(createSession(workout), T0).effortRemainingSec).toBeNull();
+  });
+});

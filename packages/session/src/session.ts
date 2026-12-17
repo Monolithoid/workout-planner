@@ -15,6 +15,7 @@ export function validateWorkout(workout: Workout): void {
     for (const s of ex.sets) {
       if (!Number.isInteger(s.reps) || s.reps < 1) throw new Error("reps must be a positive integer");
       if (!Number.isInteger(s.restSec) || s.restSec < 0) throw new Error("restSec must be >= 0");
+      if (s.durationSec !== undefined && (!Number.isInteger(s.durationSec) || s.durationSec < 1)) throw new Error("durationSec must be a positive integer");
     }
   }
 }
@@ -50,6 +51,10 @@ function currentSet(s: SessionState) {
   return s.workout.exercises[s.exerciseIndex]?.sets[s.setIndex];
 }
 
+function isTimed(s: SessionState): boolean {
+  return currentSet(s)?.durationSec !== undefined;
+}
+
 function isLastSet(s: SessionState): boolean {
   const lastEx = s.workout.exercises.length - 1;
   return s.exerciseIndex === lastEx && s.setIndex === (s.workout.exercises[lastEx]?.sets.length ?? 0) - 1;
@@ -61,7 +66,8 @@ function record(s: SessionState, endedBy: EndedBy, now: number): CompletedSet {
     exerciseIndex: s.exerciseIndex,
     setIndex: s.setIndex,
     targetReps: set?.reps ?? 0,
-    reps: s.reps,
+    // A timed set has no count: it is done once, whatever the clock said.
+    reps: set?.durationSec !== undefined ? set.reps : s.reps,
     endedBy,
   };
   if (set?.loadKg !== undefined) done.loadKg = set.loadKg;
@@ -76,7 +82,7 @@ function record(s: SessionState, endedBy: EndedBy, now: number): CompletedSet {
 function endSet(s: SessionState, now: number, endedBy: EndedBy): SessionState {
   const completed = [...s.completed, record(s, endedBy, now)];
   if (isLastSet(s)) {
-    return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null });
+    return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null, effortEndsAt: null, effortRemainingMs: null });
   }
   const restSec = currentSet(s)?.restSec ?? 0;
   return bump({
@@ -87,6 +93,8 @@ function endSet(s: SessionState, now: number, endedBy: EndedBy): SessionState {
     restEndsAt: now + restSec * 1000,
     restRemainingMs: null,
     setStartedAt: null,
+    effortEndsAt: null,
+    effortRemainingMs: null,
   });
 }
 
@@ -140,11 +148,14 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
       });
     }
     case "workout_finished": {
-      const completed = s.phase === "set" && s.reps > 0 ? [...s.completed, record(s, "workout_finished", now)] : s.completed;
-      return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null });
+      const completed = s.phase === "set" && (s.reps > 0 || isTimed(s)) ? [...s.completed, record(s, "workout_finished", now)] : s.completed;
+      return bump({ ...s, completed, phase: "finished", paused: false, reps: 0, restEndsAt: null, restRemainingMs: null, setStartedAt: null, effortEndsAt: null, effortRemainingMs: null });
     }
     case "pause": {
       if (s.paused || (s.phase !== "set" && s.phase !== "rest")) return s;
+      if (s.phase === "set" && s.effortEndsAt != null) {
+        return bump({ ...s, paused: true, effortRemainingMs: Math.max(0, s.effortEndsAt - now), effortEndsAt: null });
+      }
       if (s.phase === "rest" && s.restEndsAt !== null) {
         return bump({ ...s, paused: true, restRemainingMs: Math.max(0, s.restEndsAt - now), restEndsAt: null });
       }
@@ -155,6 +166,9 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
       if (s.phase === "rest" && s.restRemainingMs !== null) {
         return bump({ ...s, paused: false, restEndsAt: now + s.restRemainingMs, restRemainingMs: null });
       }
+      if (s.phase === "set" && s.effortRemainingMs != null) {
+        return bump({ ...s, paused: false, effortEndsAt: now + s.effortRemainingMs, effortRemainingMs: null });
+      }
       return bump({ ...s, paused: false });
     }
   }
@@ -163,17 +177,19 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
 
   switch (event.type) {
     case "set_started":
-      return s.phase === "ready" ? bump({ ...s, phase: "set", reps: 0, setStartedAt: now }) : s;
+      if (s.phase !== "ready") return s;
+      const dur = currentSet(s)?.durationSec;
+      return bump({ ...s, phase: "set", reps: 0, setStartedAt: now, effortEndsAt: dur === undefined ? null : now + dur * 1000, effortRemainingMs: null });
     case "rep": {
       const target = currentSet(s)?.reps;
-      if (s.phase !== "set" || target === undefined || !Number.isInteger(event.total)) return s;
+      if (s.phase !== "set" || target === undefined || isTimed(s) || !Number.isInteger(event.total)) return s;
       // A stale or repeated total never lowers the count; use rep_corrected for that.
       if (event.total <= s.reps) return s;
       const reps = Math.min(event.total, target);
       return reps >= target ? endSet({ ...s, reps }, now, "target") : bump({ ...s, reps });
     }
     case "rep_corrected": {
-      if (s.phase !== "set" || !Number.isInteger(event.total) || event.total < 0) return s;
+      if (s.phase !== "set" || isTimed(s) || !Number.isInteger(event.total) || event.total < 0) return s;
       // A correction may go past the planned reps: the set ends with exactly this count.
       const target = currentSet(s)?.reps ?? 0;
       const reps = event.total;
@@ -214,6 +230,11 @@ export function view(state: SessionState, now: number): SessionView {
     const ms = s.paused ? s.restRemainingMs : s.restEndsAt === null ? null : s.restEndsAt - now;
     restRemainingSec = ms === null ? null : Math.max(0, Math.ceil(ms / 1000));
   }
+  let effortRemainingSec: number | null = null;
+  if (s.phase === "set" && set?.durationSec !== undefined) {
+    const ms = s.paused ? (s.effortRemainingMs ?? null) : s.effortEndsAt == null ? null : s.effortEndsAt - now;
+    effortRemainingSec = ms === null ? null : Math.max(0, Math.ceil(ms / 1000));
+  }
   return {
     phase: s.phase,
     paused: s.paused,
@@ -228,6 +249,8 @@ export function view(state: SessionState, now: number): SessionView {
     loadKg: set?.loadKg ?? null,
     note: set?.note ?? null,
     restRemainingSec,
+    targetDurationSec: finished ? null : (set?.durationSec ?? null),
+    effortRemainingSec,
     nextUp: describeNext(s),
     heartRate: s.heartRate.last,
   };

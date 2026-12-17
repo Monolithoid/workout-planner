@@ -18,7 +18,7 @@ export const exampleWorkout: WorkoutDoc = {
       ],
     },
     { name: "Pull-ups", sets: [{ reps: 6, restSec: 90, count: 4 }] },
-    { name: "Plank", sets: [{ reps: 1, restSec: 45, count: 3, note: "30 seconds" }] },
+    { name: "Plank", sets: [{ reps: 1, durationSec: 30, restSec: 45, count: 3 }] },
   ],
 };
 
@@ -46,9 +46,9 @@ Notes: Elbows at 45 degrees, slow lowering.
 
 ## Plank
 
-| Séries | Reps | Repos | Note |
-|---|---|---|---|
-| 3 | 1 | 45 s | 30 seconds |
+| Séries | Durée | Repos |
+|---|---|---|
+| 3 | 30 s | 45 s |
 `;
 
 export const exampleEquipment: EquipmentDoc = {
@@ -67,7 +67,7 @@ export const exampleEquipment: EquipmentDoc = {
   ],
 };
 
-export const AI_PROMPT_FR = `Tu prépares des données pour l'application « workout planner ». Lis la spécification du format (adresse ci-dessous ou texte collé), puis réponds UNIQUEMENT avec le document demandé : un seul bloc de code, sans commentaire avant ni après. Respecte exactement les noms de champs ; n'invente aucun champ. Les charges sont en kg, les repos en secondes (JSON) ou « 90 s » / « 2 min » (Markdown). N'utilise que le matériel de la maison que je t'ai donné. Ce sont des suggestions générales, pas un avis médical.`;
+export const AI_PROMPT_FR = `Tu prépares des données pour l'application « workout planner ». Lis la spécification du format (adresse ci-dessous ou texte collé), puis réponds UNIQUEMENT avec le document demandé : un seul bloc de code, sans commentaire avant ni après. Respecte exactement les noms de champs ; n'invente aucun champ. Les charges sont en kg, les repos en secondes (JSON) ou « 90 s » / « 2 min » (Markdown). N'utilise que le matériel de la maison que je t'ai donné. Un effort contre la montre (gainage, battle rope) se donne en \`durationSec\` (JSON) ou dans la colonne Durée (Markdown), avec 1 rep. Ce sont des suggestions générales, pas un avis médical.`;
 
 export const FORMAT_SPEC_MD = `# workout planner — copy-and-paste formats
 
@@ -94,12 +94,13 @@ Fields:
 - \`subtitle\`, \`objective\` (optional text), \`durationMin\` (optional integer, minutes), \`notes\` (optional text): header of the sheet, only displayed.
 - \`exercises\` (required, 1 to 40): in the order they are done. Each has \`name\` (required, up to 80), \`notes\` (optional: technique, intent) and \`sets\`.
 - \`sets\` (required, 1 to 30 after expansion): in the order they are done, including warm-up sets. Each set has:
-  - \`reps\` (required integer, 1 to 500): target repetitions. For a hold (plank), use \`1\` and write the duration in \`note\`.
+  - \`reps\` (required integer, 1 to 500): target repetitions. For a timed effort (plank, battle rope, wall sit), use \`1\` and give \`durationSec\`.
+  - \`durationSec\` (optional integer, 1 to 3600): length of a timed effort in seconds. The watch and the site count it down and signal the end; the user then confirms. Use it for anything done against the clock, not for repetitions.
   - \`restSec\` (required integer, 0 to 1800): rest after this set, in seconds.
   - \`loadKg\` (optional number): total load in kg. Omit for bodyweight. With two dumbbells give the total here and say "per dumbbell" in \`note\`. With a barbell give the total including the bar.
   - \`note\` (optional text, up to 200): free text shown with the set (superset with abs, tempo, "per side").
   - \`count\` (optional integer, 1 to 30): repeat this set N times (4 identical sets = one set with \`count: 4\`).
-- Circuits: one exercise per station, one set per round (\`count\` = number of rounds), \`restSec\` = rest after the station, effort time in \`note\`.
+- Circuits: one exercise per station, one set per round (\`count\` = number of rounds), \`restSec\` = rest after the station, effort time in \`durationSec\`.
 
 ### Markdown
 
@@ -110,7 +111,7 @@ Rules:
 
 - First line: \`# Title\`. Then optional lines \`Sous-titre:\`, \`Objectif:\`, \`Durée:\` (minutes), \`Notes:\`.
 - One \`## Exercise name\` per exercise, an optional \`Notes:\` line, then one table.
-- Table columns (header names, any order): \`Série\` (ignored), \`Séries\` (repeat count), \`Reps\` (required), \`Charge (kg)\` (empty or \`PDC\` = bodyweight), \`Repos\` (required: \`90 s\`, \`2 min\`, \`1 min 30\`), \`Note\`.
+- Table columns (header names, any order): \`Série\` (ignored), \`Séries\` (repeat count), \`Reps\` (required unless \`Durée\` is given; then 1), \`Durée\` (timed effort: \`30 s\`, \`1 min\`), \`Charge (kg)\` (empty or \`PDC\` = bodyweight), \`Repos\` (required: \`90 s\`, \`2 min\`, \`1 min 30\`), \`Note\`.
 - Any other line is an error.
 
 ## 2. Equipment of a home
