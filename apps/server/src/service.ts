@@ -28,6 +28,10 @@ export interface User {
   role: "admin" | "user";
   active: boolean;
   name: string | null;
+  /** Chosen by the user; shown instead of the Google name. */
+  nickname: string | null;
+  /** Google profile picture URL, refreshed at each sign-in. */
+  picture: string | null;
 }
 
 export interface UserListItem extends User {
@@ -63,7 +67,12 @@ export class Service {
 
   // ---- users and sign-in ----
   private toUser(r: Row): User {
-    return { id: String(r.id), email: String(r.email), role: r.role as User["role"], active: Number(r.active) === 1, name: r.name === null ? null : String(r.name) };
+    return { id: String(r.id), email: String(r.email), role: r.role as User["role"], active: Number(r.active) === 1, name: r.name === null ? null : String(r.name), nickname: r.nickname === null || r.nickname === undefined ? null : String(r.nickname), picture: r.picture === null || r.picture === undefined ? null : String(r.picture) };
+  }
+  setNickname(userId: string, nickname: string | null): User {
+    this.userRow(userId);
+    this.db.prepare("UPDATE users SET nickname = ? WHERE id = ?").run(nickname, userId);
+    return this.toUser(this.userRow(userId));
   }
   /** Find or create an account (the guest list). Emails are case-insensitive. */
   ensureUser(email: string, role: "admin" | "user" = "user"): User {
@@ -72,7 +81,7 @@ export class Service {
     if (existing) return this.toUser(existing);
     const id = randomUUID();
     this.db.prepare("INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)").run(id, e, role, this.now());
-    return { id, email: e, role, active: true, name: null };
+    return { id, email: e, role, active: true, name: null, nickname: null, picture: null };
   }
   /** The configured first admin: created if missing, promoted and re-enabled if not. */
   ensureAdmin(email: string): User {
@@ -148,15 +157,15 @@ export class Service {
     return r ? { nonce: String(r.nonce), verifier: String(r.verifier) } : undefined;
   }
   /** Open a session for an invited, active user. Returns the cookie token, or null if not allowed. */
-  signIn(email: string, name: string | null): { token: string; user: User } | null {
+  signIn(email: string, name: string | null, picture: string | null = null): { token: string; user: User } | null {
     const r = this.db.prepare("SELECT * FROM users WHERE email = ?").get(email.trim().toLowerCase()) as Row | undefined;
     if (!r || Number(r.active) !== 1) return null;
     const t = this.now();
-    this.db.prepare("UPDATE users SET last_login_at = ?, name = COALESCE(?, name) WHERE id = ?").run(t, name, String(r.id));
+    this.db.prepare("UPDATE users SET last_login_at = ?, name = COALESCE(?, name), picture = ? WHERE id = ?").run(t, name, picture, String(r.id));
     this.db.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").run(t);
     const token = randomBytes(32).toString("base64url");
     this.db.prepare("INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(sha256(token), String(r.id), t, t + SESSION_TTL_MS);
-    return { token, user: this.toUser({ ...r, name: name ?? r.name }) };
+    return { token, user: this.toUser({ ...r, name: name ?? r.name, picture }) };
   }
   userBySession(token: string): User | null {
     const r = this.db

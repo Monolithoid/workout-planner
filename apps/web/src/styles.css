@@ -125,3 +125,6 @@ button.icon { display:inline-flex; align-items:center; justify-content:center; w
 button.icon.main { background:var(--acc); color:#06210f; border:0; }
 button.icon.danger { color:var(--bad); border-color:var(--bad); }
 button.tab { display:flex; align-items:center; gap:.8rem; }
+
+.who { display:flex; align-items:center; gap:.5rem; }
+.avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; background:var(--line); color:var(--fg); display:inline-flex; align-items:center; justify-content:center; font-weight:600; }

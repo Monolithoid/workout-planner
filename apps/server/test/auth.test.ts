@@ -80,7 +80,22 @@ describe("Google sign-in", () => {
     expect(raw).toMatch(/Secure/);
     expect(raw).toMatch(/SameSite=Lax/);
     const me = await get(c.app, "/api/me", c.cookieOf(cb));
-    expect(me.json()).toEqual({ email: "boss@example.org", name: "Some One", role: "admin" });
+    expect(me.json()).toEqual({ email: "boss@example.org", name: "Some One", nickname: null, picture: null, role: "admin" });
+  });
+
+  it("keeps the Google picture (https only) and lets the user choose a nickname", async () => {
+    const c = await boot();
+    const { cb } = await c.login("boss@example.org", { picture: "https://lh3.googleusercontent.com/a/photo=s96-c" });
+    const cookie = c.cookieOf(cb);
+    expect((await get(c.app, "/api/me", cookie)).json().picture).toBe("https://lh3.googleusercontent.com/a/photo=s96-c");
+    const patch = (nickname: string | null) => c.app.inject({ method: "PATCH", url: "/api/me", headers: { cookie, origin: URL_ }, payload: { nickname } });
+    expect((await patch("  Jo  ")).json().nickname).toBe("Jo");
+    expect((await get(c.app, "/api/me", cookie)).json().nickname).toBe("Jo");
+    expect((await patch("   ")).json().nickname).toBeNull();
+    expect((await patch("x".repeat(41))).statusCode).toBe(400);
+    const c2 = await boot();
+    const { cb: cb2 } = await c2.login("boss@example.org", { picture: "http://insecure.example/p.png" });
+    expect((await get(c2.app, "/api/me", c2.cookieOf(cb2))).json().picture).toBeNull();
   });
 
   it("refuses someone who is not on the guest list", async () => {

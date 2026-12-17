@@ -41,6 +41,7 @@ const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9)
 const loadsSchema = z.object({
   sets: z.array(z.object({ exerciseIndex: z.number().int().min(0), setIndex: z.number().int().min(0), loadKg: z.number().min(0).max(1000).nullable() })).min(1).max(200),
 });
+const meSchema = z.object({ nickname: z.string().max(40).nullable() });
 const userPatchSchema = z.object({ active: z.boolean().optional(), role: z.enum(["admin", "user"]).optional() });
 
 class Hub {
@@ -146,7 +147,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
       api.get("/me", async (req) => {
         const u = (req as FastifyRequest & { user: User }).user;
-        return { email: u.email, name: u.name, role: u.role };
+        return { email: u.email, name: u.name, nickname: u.nickname, picture: u.picture, role: u.role };
+      });
+      // Each user chooses their own nickname; an empty one goes back to the Google name.
+      api.patch("/me", async (req) => {
+        const b = parse(meSchema, req.body);
+        const u = service.setNickname(uid(req), b.nickname?.trim() || null);
+        return { email: u.email, name: u.name, nickname: u.nickname, picture: u.picture, role: u.role };
       });
 
       // Guest list: only admins. Nobody signs in without being added here (or being ADMIN_EMAIL).
