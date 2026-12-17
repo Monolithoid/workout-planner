@@ -18,7 +18,7 @@ export async function copy(text: string): Promise<boolean> {
   }
 }
 
-function Issues({ issues }: { issues: FormatIssue[] }) {
+export function Issues({ issues }: { issues: FormatIssue[] }) {
   return (
     <ul className="issues">
       {issues.map((i, k) => (
