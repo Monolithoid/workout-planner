@@ -46,7 +46,7 @@ export function WatchSimulator() {
 
   const absorb = useCallback((s: SessionView, rev: number) => {
     if (rev < received.current.rev) return;
-    received.current = { at: Date.now(), sec: s.restRemainingSec, rev };
+    received.current = { at: Date.now(), sec: s.phase === "set" ? s.effortRemainingSec : s.restRemainingSec, rev };
     if (s.phase !== "set") localReps.current = s.reps;
     setView(s);
   }, []);
@@ -113,7 +113,7 @@ export function WatchSimulator() {
 
   // Automatic reps and heart rate, to look like a real workout.
   useEffect(() => {
-    if (!auto || view?.phase !== "set") return;
+    if (!auto || view?.phase !== "set" || view.targetDurationSec !== null) return;
     const t = setInterval(() => {
       localReps.current += 1;
       emit("rep", { total: localReps.current });
@@ -160,9 +160,11 @@ export function WatchSimulator() {
       </div>
     );
 
-  const restLeft = view?.phase === "rest" && !view.paused && received.current.sec !== null
-    ? Math.max(0, received.current.sec - Math.floor((now - received.current.at) / 1000))
-    : (view?.restRemainingSec ?? null);
+  const timed = view?.phase === "set" && view.targetDurationSec !== null;
+  const counting = (view?.phase === "rest" || timed) && !view?.paused && received.current.sec !== null;
+  const restLeft = counting
+    ? Math.max(0, received.current.sec! - Math.floor((now - received.current.at) / 1000))
+    : (timed ? view?.effortRemainingSec : view?.restRemainingSec) ?? null;
   const reps = view?.phase === "set" ? Math.max(view.reps, localReps.current) : (view?.reps ?? 0);
 
   return (
@@ -177,12 +179,12 @@ export function WatchSimulator() {
             <>
               <div className="w-name">{view.exerciseName}</div>
               <div className="w-small">{view.exerciseNumber}/{view.exerciseCount} · série {view.setNumber}/{view.setCount}</div>
-              {view.phase === "rest" ? <div className="w-big">{restLeft === null ? "—" : fmtDuration(restLeft)}</div> : <div className="w-big">{reps}<small>/{view.targetReps}</small></div>}
+              {view.phase === "rest" || timed ? <div className="w-big">{restLeft === null ? "—" : fmtDuration(restLeft)}</div> : <div className="w-big">{reps}<small>/{view.targetReps}</small></div>}
               <div className="w-small">♥ {bpm}{view.loadKg ? ` · ${view.loadKg} kg` : ""}{view.paused ? " · pause" : ""}</div>
               <div className="w-buttons">
                 {view.phase === "ready" && <button onClick={() => { localReps.current = 0; emit("set_started"); }}>Start</button>}
                 {view.phase === "set" && (<>
-                  <button onClick={() => { localReps.current += 1; emit("rep", { total: localReps.current }); }}>+1</button>
+                  {!timed && <button onClick={() => { localReps.current += 1; emit("rep", { total: localReps.current }); }}>+1</button>}
                   <button onClick={() => emit("set_finished")}>Fin</button>
                 </>)}
                 {view.phase === "rest" && <button onClick={() => emit("rest_skipped")}>Passer</button>}

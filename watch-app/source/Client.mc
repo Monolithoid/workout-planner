@@ -18,6 +18,7 @@ class Client {
     var message = null;     // short status for the screen
     var localReps = 0;      // shown while events are still queued
     var restEnd = 0;        // epoch seconds when the rest ends
+    var effortEnd = 0;      // epoch seconds when a timed set (plank...) ends
 
     private var _token = null;
     private var _seq = 0;
@@ -31,7 +32,7 @@ class Client {
     private var _detector = null;        // counts reps from the accelerometer during a set
     private var _pendingStart = null;    // workout chosen while a request was still running
     private var _confirming = false;     // end-of-set confirmation on screen
-    private var _restBuzzed = false;     // the end of this rest already vibrated
+    private var _buzzed = false;         // the end of this rest or timed set already vibrated
 
     function start() {
         _token = Application.Storage.getValue("token");
@@ -71,7 +72,7 @@ class Client {
                 // some firmwares refuse it: the screen then just turns off as usual
             }
         }
-        buzzWhenRestEnds();
+        buzzWhenTimeIsUp();
         if (_ticks % 3 == 0) {
             poll();
         }
@@ -106,12 +107,26 @@ class Client {
         }
     }
 
-    // One vibration when the rest countdown reaches zero (not when the user skips the rest).
-    private function buzzWhenRestEnds() as Void {
-        if (_restBuzzed || state == null || !state["phase"].equals("rest") || state["paused"] || restRemaining() > 0) {
+    // A timed set (plank, battle rope): the server sends its length, the set ends on the user's press.
+    function isTimed() as Boolean {
+        return state != null && state["phase"].equals("set") && state["targetDurationSec"] != null;
+    }
+
+    function effortRemaining() as Number {
+        var left = effortEnd - Time.now().value();
+        return (left > 0) ? left : 0;
+    }
+
+    // One vibration when a rest countdown, or a timed set, reaches zero (not when the user skips the rest).
+    private function buzzWhenTimeIsUp() as Void {
+        if (_buzzed || state == null || state["paused"]) {
             return;
         }
-        _restBuzzed = true;
+        var over = state["phase"].equals("rest") ? restRemaining() == 0 : (isTimed() && effortRemaining() == 0);
+        if (!over) {
+            return;
+        }
+        _buzzed = true;
         try {
             if (Attention has :vibrate) {
                 Attention.vibrate([new Attention.VibeProfile(100, 500), new Attention.VibeProfile(0, 200), new Attention.VibeProfile(100, 500)]);
@@ -145,7 +160,7 @@ class Client {
         } else if (phase.equals("ready")) {
             push("set_started", null, null);
         } else if (phase.equals("set")) {
-            askConfirm();
+            finishOrConfirm();
         } else if (phase.equals("rest")) {
             push("rest_skipped", null, null);
         }
@@ -153,6 +168,15 @@ class Client {
 
     function endSet() as Void {
         if (state != null && state["phase"].equals("set")) {
+            finishOrConfirm();
+        }
+    }
+
+    // A timed set has no count to confirm: the press is the confirmation.
+    private function finishOrConfirm() as Void {
+        if (isTimed()) {
+            push("set_finished", null, null);
+        } else {
             askConfirm();
         }
     }
@@ -182,6 +206,9 @@ class Client {
             return;
         }
         localReps += 1;
+        if (isTimed()) {
+            return;
+        }
         if (localReps < state["targetReps"]) {
             push("rep", localReps, null);
         }
@@ -472,7 +499,7 @@ class Client {
         if (_queue.size() == 0 && !_confirming && !past) {
             localReps = s["reps"];
         }
-        if (s["phase"].equals("set") && !s["paused"] && !_confirming) {
+        if (s["phase"].equals("set") && !s["paused"] && !_confirming && s["targetDurationSec"] == null) {
             _detector.start();
         } else if (!_confirming) {
             _detector.stop();
@@ -480,7 +507,13 @@ class Client {
         if (s["phase"].equals("rest")) {
             restEnd = Time.now().value() + s["restRemainingSec"];
             if (s["restRemainingSec"] > 1) {
-                _restBuzzed = false;  // a new rest (or a resumed one): buzz again at its end
+                _buzzed = false;  // a new rest (or a resumed one): buzz again at its end
+            }
+        }
+        if (s["phase"].equals("set") && s["targetDurationSec"] != null && s["effortRemainingSec"] != null) {
+            effortEnd = Time.now().value() + s["effortRemainingSec"];
+            if (s["effortRemainingSec"] > 1) {
+                _buzzed = false;
             }
         }
     }

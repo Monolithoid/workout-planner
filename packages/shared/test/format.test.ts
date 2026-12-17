@@ -107,6 +107,21 @@ describe("workout Markdown", () => {
   });
 });
 
+describe("timed sets", () => {
+  it("the plank of the example is timed, in JSON and in Markdown", () => {
+    const j = ok<{ workout: { exercises: { sets: { reps: number; durationSec?: number }[] }[] } }>(parseWorkoutJson(JSON.stringify(exampleWorkout)));
+    expect(j.workout.exercises[2]!.sets[0]).toMatchObject({ reps: 1, durationSec: 30 });
+    const md = workoutToMarkdown("T", j.workout as never);
+    expect(md).toContain("| Durée |");
+    const back = ok<{ workout: { exercises: { sets: { durationSec?: number }[] }[] } }>(parseWorkoutMarkdown(md));
+    expect(back.workout.exercises[2]!.sets[0]!.durationSec).toBe(30);
+  });
+  it("reads a Durée column without Reps, and refuses an unreadable duration", () => {
+    expect(parseWorkoutMarkdown("# T\n## A\n\n| Durée | Repos |\n|---|---|\n| 1 min 30 | 60 s |\n").ok).toBe(true);
+    expect(parseWorkoutMarkdown("# T\n## A\n\n| Durée | Repos |\n|---|---|\n| long | 60 s |\n").ok).toBe(false);
+  });
+});
+
 describe("rest durations", () => {
   it.each([["90", 90], ["90 s", 90], ["2 min", 120], ["1 min 30", 90], ["1m30", 90], ["1:30", 90], ["0", 0]])("%s", (t, s) => {
     expect(parseRest(t as string)).toBe(s);

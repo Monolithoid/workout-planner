@@ -41,12 +41,12 @@ export function useLive(): Live {
   return live;
 }
 
-/** Rest countdown: the server sends a duration; count down locally from its arrival. */
+/** Rest countdown, or effort countdown of a timed set: the server sends a duration; count down locally from its arrival. */
 export function useCountdown(view: SessionView | null): number | null {
   const base = useRef<{ rev: number; at: number; sec: number | null }>({ rev: -1, at: 0, sec: null });
   const [, force] = useState(0);
-  if (view && base.current.rev !== view.revision) base.current = { rev: view.revision, at: Date.now(), sec: view.restRemainingSec };
-  const running = view?.phase === "rest" && !view.paused && base.current.sec !== null;
+  if (view && base.current.rev !== view.revision) base.current = { rev: view.revision, at: Date.now(), sec: view.phase === "set" ? view.effortRemainingSec : view.restRemainingSec };
+  const running = (view?.phase === "rest" || (view?.phase === "set" && view.targetDurationSec !== null)) && !view.paused && base.current.sec !== null;
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => force((n) => n + 1), 250);

@@ -59,12 +59,13 @@ export function Editor({ initial, onDone }: { initial: Workout | null; onDone: (
           </div>
           <input value={ex.notes ?? ""} onChange={(e) => patchEx(i, (x) => { const { notes: _d, ...rest } = x; return e.target.value ? { ...rest, notes: e.target.value } : rest; })} placeholder="Consignes de l'exercice (optionnel)" />
           <table>
-            <thead><tr><th>Série</th><th>Reps</th><th>Charge (kg)</th><th>Repos (s)</th><th>Note</th><th /></tr></thead>
+            <thead><tr><th>Série</th><th>Reps</th><th>Durée (s)</th><th>Charge (kg)</th><th>Repos (s)</th><th>Note</th><th /></tr></thead>
             <tbody>
               {ex.sets.map((s, k) => (
                 <tr key={k}>
                   <td>{k + 1}</td>
                   <td><input type="number" min={1} value={s.reps} onChange={(e) => patchEx(i, (x) => ({ ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, reps: Number(e.target.value) } : y)) }))} /></td>
+                  <td><input type="number" min={1} step={5} value={s.durationSec ?? ""} placeholder="—" onChange={(e) => patchEx(i, (x) => ({ ...x, sets: x.sets.map((y, m) => { if (m !== k) return y; const { durationSec: _drop, ...rest } = y; return e.target.value === "" ? rest : { ...rest, durationSec: Number(e.target.value), reps: 1 }; }) }))} /></td>
                   <td><input type="number" min={0} step={0.5} value={s.loadKg ?? ""} onChange={(e) => patchEx(i, (x) => ({ ...x, sets: x.sets.map((y, m) => { if (m !== k) return y; const { loadKg: _drop, ...rest } = y; return e.target.value === "" ? rest : { ...rest, loadKg: Number(e.target.value) }; }) }))} /></td>
                   <td><input type="number" min={0} step={5} value={s.restSec} onChange={(e) => patchEx(i, (x) => ({ ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, restSec: Number(e.target.value) } : y)) }))} /></td>
                   <td><input value={s.note ?? ""} onChange={(e) => patchEx(i, (x) => ({ ...x, sets: x.sets.map((y, m) => { if (m !== k) return y; const { note: _drop, ...rest } = y; return e.target.value === "" ? rest : { ...rest, note: e.target.value }; }) }))} placeholder="ex. + gainage 30 s" /></td>

@@ -3,6 +3,8 @@ import { z } from "zod";
 /** Workout definition, as stored and as played (same shape as @workout/session). */
 export const setSchema = z.object({
   reps: z.number().int().min(1).max(500),
+  /** Timed set (plank, battle rope...): effort length in seconds; `reps` is then 1. */
+  durationSec: z.number().int().min(1).max(3600).optional(),
   restSec: z.number().int().min(0).max(1800),
   loadKg: z.number().min(0).max(1000).optional(),
   note: z.string().max(200).optional(),
