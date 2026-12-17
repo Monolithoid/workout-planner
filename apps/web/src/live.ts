@@ -2,8 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { SessionView, Workout } from "@workout/session";
 
 /** The whole workout of the running session (header, notes, exercises): site only, not sent to the watch. */
-export interface Plan { name: string; workout: Workout }
-export interface Live { view: SessionView | null; plan: Plan | null; connected: boolean }
+export interface Plan {
+  name: string;
+  workout: Workout;
+  /** Sets already done, with the load really used (null = none given). */
+  done: { exerciseIndex: number; setIndex: number; reps: number; loadKg: number | null }[];
+}
+export interface Live { sessionId?: string; view: SessionView | null; plan: Plan | null; connected: boolean }
 
 /** State pushed by the server over WebSocket; reconnects by itself. */
 export function useLive(): Live {
@@ -17,9 +22,9 @@ export function useLive(): Live {
       ws = new WebSocket(`${proto}://${location.host}/api/ws`);
       ws.onopen = () => setLive((l) => ({ ...l, connected: true }));
       ws.onmessage = (m) => {
-        const msg = JSON.parse(String(m.data)) as { type: string; view?: SessionView; plan?: Plan };
+        const msg = JSON.parse(String(m.data)) as { type: string; sessionId?: string; view?: SessionView; plan?: Plan };
         const state = msg.type === "state";
-        setLive({ view: state ? (msg.view ?? null) : null, plan: state ? (msg.plan ?? null) : null, connected: true });
+        setLive({ sessionId: state ? msg.sessionId : undefined, view: state ? (msg.view ?? null) : null, plan: state ? (msg.plan ?? null) : null, connected: true });
       };
       ws.onclose = () => {
         setLive((l) => ({ ...l, connected: false }));

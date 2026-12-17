@@ -119,10 +119,46 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
   );
 }
 
+/** Loads really used, per completed set. Typed on the site; the watch never asks for them. */
+function LoadsEditor({ item, onSaved }: { item: HistoryItem; onSaved: () => void }) {
+  const key = (s: { exerciseIndex: number; setIndex: number }) => `${s.exerciseIndex}.${s.setIndex}`;
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(item.completedSets.map((s) => [key(s), s.loadKg === undefined ? "" : String(s.loadKg)])));
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    const sets = item.completedSets.map((s) => {
+      const n = Number(vals[key(s)]?.replace(",", "."));
+      return { exerciseIndex: s.exerciseIndex, setIndex: s.setIndex, loadKg: vals[key(s)] === "" || !Number.isFinite(n) ? null : Math.min(1000, Math.max(0, n)) };
+    });
+    void api.setLoads(item.id, sets).then(() => { setSaved(true); onSaved(); });
+  };
+  return (
+    <div className="loads">
+      <table>
+        <thead><tr><th>Exercice</th><th>Série</th><th>Reps</th><th>Charge (kg)</th></tr></thead>
+        <tbody>
+          {item.completedSets.map((s) => (
+            <tr key={key(s)}>
+              <td>{item.exercises[s.exerciseIndex]}</td>
+              <td>{s.setIndex + 1}</td>
+              <td>{s.reps}</td>
+              <td><input type="number" inputMode="decimal" min={0} max={1000} step={0.5} value={vals[key(s)] ?? ""} onChange={(e) => { setSaved(false); setVals({ ...vals, [key(s)]: e.target.value }); }} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button onClick={save}>Enregistrer les charges</button>
+      {saved && <span className="hint"> Enregistré.</span>}
+    </div>
+  );
+}
+
 function History() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<HrDetail | null>(null);
+  const [loadsFor, setLoadsFor] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pick = (id: string) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; });
   const toggle = (id: string) => {
     if (open === id) return setOpen(null);
     setOpen(id);
@@ -133,11 +169,22 @@ function History() {
   useEffect(load, [load]);
   if (!items) return null;
   if (items.length === 0) return <p className="empty">Aucune séance terminée pour l'instant.</p>;
+  const chosen = items.filter((h) => picked.has(h.id));
+  const removeChosen = () =>
+    void confirmDialog(`Supprimer ${chosen.length} séance${chosen.length > 1 ? "s" : ""} de l'historique ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
+      if (!yes) return;
+      void Promise.allSettled(chosen.map((h) => api.deleteSession(h.id))).then(() => { setPicked(new Set()); load(); });
+    });
   return (
+    <>
+    <div className="row">
+      <label><input type="checkbox" checked={chosen.length === items.length} onChange={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map((h) => h.id)))} /> Tout sélectionner</label>
+      {chosen.length > 0 && <button className="ghost danger" onClick={removeChosen}>Supprimer la sélection ({chosen.length})</button>}
+    </div>
     <ul className="cards">
       {items.map((h) => (
         <li key={h.id}>
-          <strong>{h.workoutName}</strong>
+          <label className="pick"><input type="checkbox" checked={picked.has(h.id)} onChange={() => pick(h.id)} aria-label={`Sélectionner ${h.workoutName}`} /> <strong>{h.workoutName}</strong></label>
           <span>
             {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
@@ -153,10 +200,13 @@ function History() {
           >
             Supprimer
           </button>
+          <button className="ghost" onClick={() => setLoadsFor(loadsFor === h.id ? null : h.id)}>{loadsFor === h.id ? "Masquer charges" : "Charges"}</button>
+          {loadsFor === h.id && <LoadsEditor item={h} onSaved={load} />}
           {open === h.id && (detail?.id === h.id ? <HeartRateChart d={detail} /> : <p className="hint">Chargement…</p>)}
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -198,6 +248,18 @@ function Devices() {
             <span className="row">
               {d.revoked ? "révoqué" : d.lastSeenAt ? `vu ${new Date(d.lastSeenAt).toLocaleString("fr-FR")}` : "jamais vu"}
               {!d.revoked && <button className="ghost danger" onClick={() => void api.revoke(d.id).then(load)}>Révoquer</button>}
+              {d.revoked && (
+                <button
+                  className="ghost danger"
+                  onClick={() =>
+                    void confirmDialog(`Supprimer « ${d.name} » de la liste ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
+                      if (yes) void api.forgetDevice(d.id).then(load);
+                    })
+                  }
+                >
+                  Supprimer
+                </button>
+              )}
             </span>
           </li>
         ))}
