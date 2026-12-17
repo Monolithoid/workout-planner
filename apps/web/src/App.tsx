@@ -166,15 +166,21 @@ function Devices() {
   const load = useCallback(() => void api.devices().then(setDevices), []);
   useEffect(load, [load]);
   const [sens, setSens] = useState(5);
-  useEffect(() => void api.settings().then((r) => setSens(r.repSensitivity)), []);
+  const [gap, setGap] = useState(12);
+  useEffect(() => void api.settings().then((r) => { setSens(r.repSensitivity); setGap(r.repGap); }), []);
   return (
     <>
       <div className="row"><h2>Appareils</h2><button onClick={() => void api.pairingCode().then(setCode)}>Appairer une montre</button></div>
       {code && <p className="pair">Code : <strong>{code.code}</strong> (valable {code.expiresInSec / 60} min, usage unique). Saisis-le sur la montre ou dans le simulateur.</p>}
       <label className="sens">
         Sensibilité du comptage des répétitions : {sens}/9
-        <input type="range" min={1} max={9} value={sens} onChange={(e) => setSens(Number(e.target.value))} onPointerUp={() => void api.saveSettings(sens)} onKeyUp={() => void api.saveSettings(sens)} />
+        <input type="range" min={1} max={9} value={sens} onChange={(e) => setSens(Number(e.target.value))} onPointerUp={() => void api.saveSettings({ repSensitivity: sens })} onKeyUp={() => void api.saveSettings({ repSensitivity: sens })} />
         <small>Plus haut = détecte les mouvements plus doux (risque de reps en trop). Plus bas = ignore les petits mouvements. La montre le lit à chaque séance ; tu corriges toujours le total à la fin de chaque série.</small>
+      </label>
+      <label className="sens">
+        Délai minimum entre deux répétitions : {(gap / 10).toFixed(1)} s
+        <input type="range" min={3} max={30} value={gap} onChange={(e) => setGap(Number(e.target.value))} onPointerUp={() => void api.saveSettings({ repGap: gap })} onKeyUp={() => void api.saveSettings({ repGap: gap })} />
+        <small>Plus court = compte des répétitions rapides (risque de doubles comptages). Plus long = ignore les mouvements parasites entre deux répétitions.</small>
       </label>
       <ul className="cards">
         {devices.map((d) => (

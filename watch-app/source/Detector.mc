@@ -4,12 +4,11 @@ import Toybox.Sensor;
 
 // Counts repetitions from the wrist accelerometer. The signal is the distance between the
 // acceleration magnitude and its slow average (gravity), smoothed; a rep is counted each time
-// it rises above the threshold (120 - 10 x sensitivity milli-g; 5 gives 70), then must fall back below HALF the threshold and wait MIN_GAP
-// samples before the next one. Values are first guesses, to be tuned on real sets.
+// it rises above the threshold (120 - 10 x sensitivity milli-g; 5 gives 70), then must fall back below HALF the threshold and wait the minimum
+// gap (set on the site, 1.2 s by default) before the next one. Values are first guesses, to be tuned on real sets.
 const SAMPLE_RATE = 25;     // Hz
 const THRESHOLD_STEP = 10.0; // milli-g of threshold per sensitivity step
 const THRESHOLD_TOP = 120.0; // threshold at sensitivity 0
-const MIN_GAP = 30;         // samples between two reps (1.2 s)
 const SLOW = 0.02;          // baseline smoothing (about 2 s)
 const FAST = 0.5;           // signal smoothing (about 0.1 s)
 
@@ -17,6 +16,7 @@ class Detector {
     var samples = 0;        // samples received since start (0 = the sensor sends nothing)
     var level = 0;          // current smoothed signal, milli-g
     var error = null;       // why the sensor could not start
+    var gapDs = 12;         // shortest time between two reps, tenths of a second, set on the site
     var sensitivity = 5;    // 1 (least) to 9 (most), set on the site
     private var _onRep;     // Method called with no argument for each rep
     private var _on = false;
@@ -59,7 +59,7 @@ class Detector {
     function reset() as Void {
         _primed = false;
         _armed = true;
-        _gap = MIN_GAP;
+        _gap = 1000;
         _smooth = 0.0;
     }
 
@@ -104,7 +104,7 @@ class Detector {
         var threshold = threshold();
         samples += 1;
         level = _smooth.toNumber();
-        if (_armed && _smooth > threshold && _gap >= MIN_GAP) {
+        if (_armed && _smooth > threshold && _gap * 10 >= gapDs * SAMPLE_RATE) {
             _armed = false;
             _gap = 0;
             return true;
