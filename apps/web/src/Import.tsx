@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   AI_PROMPT_FR,
+  equipmentToDoc,
   parseEquipmentJson,
   parseWorkoutText,
   type Equipment,
@@ -134,6 +135,20 @@ function ImportEquipment() {
 
 export function Import() {
   const [copied, setCopied] = useState(false);
+  const [homes, setHomes] = useState<HomeSummary[]>([]);
+  const [homeId, setHomeId] = useState("");
+  useEffect(() => void api.homes().then((h) => { setHomes(h); setHomeId(h[0]?.id ?? ""); }), []);
+  // The prompt, the specification and, when a home is chosen, its equipment with the rooms:
+  // the AI then builds sessions within the limits of that home and names the room of each exercise.
+  const copyPrompt = async () => {
+    let text = `${AI_PROMPT_FR}\n\nSpécification : ${location.origin}/format.md`;
+    if (homeId) {
+      const home = await api.home(homeId);
+      text += `\n\nMatériel de la maison « ${home.name} » :\n\n${JSON.stringify(equipmentToDoc(home.equipment), null, 2)}`;
+    }
+    setCopied(await copy(text));
+    setTimeout(() => setCopied(false), 2000);
+  };
   return (
     <>
       <h2>Importer</h2>
@@ -141,11 +156,16 @@ export function Import() {
         Demande à ton IA de préparer le texte, puis colle-le ici. Le site vérifie chaque champ avant d'enregistrer.{" "}
         <a href="/format" target="_blank" rel="noreferrer">Voir le format</a>
       </p>
-      <p>
-        <button className="ghost" onClick={() => void copy(`${AI_PROMPT_FR}\n\nSpécification : ${location.origin}/format.md`).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 2000); })}>
-          {copied ? "Copié" : "Copier le texte à donner à l'IA"}
-        </button>
-      </p>
+      <p className="hint">Importe d'abord le matériel de ta maison (en bas de la page) : il est joint au texte copié, pour que l'IA reste dans ses limites et indique la pièce de chaque exercice.</p>
+      <div className="row">
+        {homes.length > 0 && (
+          <select value={homeId} onChange={(e) => setHomeId(e.target.value)} aria-label="Maison dont le matériel est joint">
+            {homes.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            <option value="">Sans matériel</option>
+          </select>
+        )}
+        <button className="ghost" onClick={() => void copyPrompt()}>{copied ? "Copié" : "Copier le texte à donner à l'IA"}</button>
+      </div>
       <ImportWorkout />
       <ImportEquipment />
     </>

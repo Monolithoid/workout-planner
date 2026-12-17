@@ -14,6 +14,8 @@ export interface PlannedExercise {
   name: string;
   /** Technique cues; shown only, never used by the session logic. */
   notes?: string;
+  /** Room where the exercise is done; shown only. */
+  room?: string;
   sets: PlannedSet[];
 }
 

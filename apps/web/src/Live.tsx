@@ -55,6 +55,7 @@ function PlanSheet({ live, onClose }: { live: Live; onClose: () => void }) {
             <li key={i} ref={i === at ? cur : undefined} className={i < at ? "done" : i === at ? "now" : ""}>
               <div className="plan-title">{i < at ? "✓ " : i === at ? "▶ " : ""}{ex.name}</div>
               <div className="sub">{summarize(ex)}</div>
+              {ex.room && <div className="sub">📍 {ex.room}</div>}
               {ex.notes && <div className="pre">{ex.notes}</div>}
               {ex.sets.some((s) => s.note) && <div className="note">{[...new Set(ex.sets.map((s) => s.note).filter(Boolean))].join(" · ")}</div>}
             </li>
@@ -129,6 +130,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
             <div className="sub">
               Série {v.setNumber}/{v.setCount} · exercice {v.exerciseNumber}/{v.exerciseCount}
               {v.loadKg ? ` · ${v.loadKg} kg` : ""}
+              {here?.room ? ` · 📍 ${here.room}` : ""}
             </div>
             {v.note && <div className="note">{v.note}</div>}
             {here?.notes && <button className="ghost cue" onClick={() => setSheet(true)}>{here.notes}</button>}
@@ -139,7 +141,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
           </div>
           <div className="sub next">
             {v.nextUp ? `Ensuite : ${v.nextUp}` : ""}
-            {upcoming && <div>Exercice suivant : <strong>{upcoming.name}</strong> · {summarize(upcoming)}</div>}
+            {upcoming && <div>Exercice suivant : <strong>{upcoming.name}</strong> · {summarize(upcoming)}{upcoming.room && upcoming.room !== here?.room ? ` · 📍 ${upcoming.room}` : ""}</div>}
             {!upcoming && v.exerciseNumber === v.exerciseCount && <div>Dernier exercice</div>}
           </div>
           {live.plan && (v.phase === "rest" || v.phase === "ready") && <LastLoad plan={live.plan} sessionId={live.sessionId} />}

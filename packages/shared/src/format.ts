@@ -20,6 +20,7 @@ const docSet = z.strictObject({
 const docExercise = z.strictObject({
   name: z.string().min(1).max(80),
   notes: z.string().max(500).optional(),
+  room: z.string().min(1).max(60).optional(),
   sets: z.array(docSet).min(1).max(30),
 });
 export const workoutDocSchema = z.strictObject({
@@ -107,7 +108,7 @@ export function workoutFromDoc(doc: WorkoutDoc): ParseResult<WorkoutInput> {
   const exercises = doc.exercises.map((ex, i) => {
     const sets = ex.sets.flatMap(({ count, ...s }) => Array.from({ length: count ?? 1 }, () => ({ ...s })));
     if (sets.length > 30) issues.push({ path: `exercises[${i}].sets`, message: "au plus 30 séries au total (répétitions `count` comprises)" });
-    return { name: ex.name, ...(ex.notes ? { notes: ex.notes } : {}), sets };
+    return { name: ex.name, ...(ex.notes ? { notes: ex.notes } : {}), ...(ex.room ? { room: ex.room } : {}), sets };
   });
   if (issues.length) return { ok: false, issues };
   const { subtitle, objective, durationMin, notes } = doc;
@@ -135,7 +136,7 @@ export function workoutToDoc(name: string, w: WorkoutInput["workout"]): WorkoutD
     ...(w.objective ? { objective: w.objective } : {}),
     ...(w.durationMin ? { durationMin: w.durationMin } : {}),
     ...(w.notes ? { notes: w.notes } : {}),
-    exercises: w.exercises.map((e) => ({ name: e.name, ...(e.notes ? { notes: e.notes } : {}), sets: e.sets.map((s) => ({ ...s })) })),
+    exercises: w.exercises.map((e) => ({ name: e.name, ...(e.notes ? { notes: e.notes } : {}), ...(e.room ? { room: e.room } : {}), sets: e.sets.map((s) => ({ ...s })) })),
   };
 }
 
@@ -178,7 +179,8 @@ const COLUMNS: Record<string, "index" | "count" | "reps" | "load" | "rest" | "no
   note: "note", notes: "note", remarque: "note",
 };
 
-const META: Record<string, "subtitle" | "objective" | "durationMin" | "notes" | "format"> = {
+const META: Record<string, "subtitle" | "objective" | "durationMin" | "notes" | "format" | "room"> = {
+  piece: "room", room: "room",
   "sous-titre": "subtitle", subtitle: "subtitle",
   objectif: "objective", objective: "objective",
   duree: "durationMin", duration: "durationMin",
@@ -191,7 +193,7 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
   const issues: FormatIssue[] = [];
   const at = (n: number) => `ligne ${n + 1}`;
   const doc: Record<string, unknown> = { format: WORKOUT_FORMAT };
-  const exercises: { name: string; notes?: string; sets: Record<string, unknown>[] }[] = [];
+  const exercises: { name: string; notes?: string; room?: string; sets: Record<string, unknown>[] }[] = [];
   let cur: (typeof exercises)[number] | null = null;
   let cols: ("index" | "count" | "reps" | "load" | "rest" | "note" | null)[] | null = null;
 
@@ -254,7 +256,10 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
       const value = kv[2]!.trim();
       if (cur) {
         if (key === "notes") cur.notes = value;
-        else issues.push({ path: at(i), message: `« ${kv[1]} » n'est pas permis dans un exercice (seulement Notes)` });
+        else if (key === "room") cur.room = value;
+        else issues.push({ path: at(i), message: `« ${kv[1]} » n'est pas permis dans un exercice (seulement Notes et Pièce)` });
+      } else if (key === "room") {
+        issues.push({ path: at(i), message: "« Pièce » se met sous un titre d'exercice (`## Nom`), pas dans l'en-tête" });
       } else if (key === "durationMin") {
         const m = /\d+/.exec(value);
         if (m) doc.durationMin = Number(m[0]);
@@ -285,6 +290,7 @@ export function workoutToMarkdown(name: string, w: WorkoutInput["workout"]): str
   if (w.notes) out.push(`Notes: ${cell(w.notes)}`);
   for (const ex of w.exercises) {
     out.push("", `## ${cell(ex.name)}`);
+    if (ex.room) out.push(`Pièce: ${cell(ex.room)}`);
     if (ex.notes) out.push(`Notes: ${cell(ex.notes)}`);
     out.push("", "| Série | Reps | Charge (kg) | Repos | Note |", "|---|---|---|---|---|");
     ex.sets.forEach((s, k) => out.push(`| ${k + 1} | ${s.reps} | ${s.loadKg ?? ""} | ${fmtRest(s.restSec)} | ${s.note ? cell(s.note) : ""} |`));

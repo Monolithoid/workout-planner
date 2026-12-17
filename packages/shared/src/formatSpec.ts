@@ -12,13 +12,14 @@ export const exampleWorkout: WorkoutDoc = {
     {
       name: "Incline dumbbell press",
       notes: "Elbows at 45 degrees, slow lowering.",
+      room: "garage",
       sets: [
         { reps: 12, restSec: 60, loadKg: 10, note: "warm-up" },
         { reps: 6, restSec: 120, loadKg: 20, count: 3, note: "20 kg per dumbbell" },
       ],
     },
-    { name: "Pull-ups", sets: [{ reps: 6, restSec: 90, count: 4 }] },
-    { name: "Plank", sets: [{ reps: 1, restSec: 45, count: 3, note: "30 seconds" }] },
+    { name: "Pull-ups", room: "hallway", sets: [{ reps: 6, restSec: 90, count: 4 }] },
+    { name: "Plank", room: "living room", sets: [{ reps: 1, restSec: 45, count: 3, note: "30 seconds" }] },
   ],
 };
 
@@ -29,6 +30,7 @@ Durée: 45 min
 Notes: Keep 2 reps in reserve. Warm up first with light sets.
 
 ## Incline dumbbell press
+Pièce: garage
 Notes: Elbows at 45 degrees, slow lowering.
 
 | Série | Reps | Charge (kg) | Repos | Note |
@@ -39,12 +41,14 @@ Notes: Elbows at 45 degrees, slow lowering.
 | 4 | 6 | 20 | 2 min | 20 kg per dumbbell |
 
 ## Pull-ups
+Pièce: hallway
 
 | Séries | Reps | Charge (kg) | Repos |
 |---|---|---|---|
 | 4 | 6 | | 1 min 30 |
 
 ## Plank
+Pièce: living room
 
 | Séries | Reps | Repos | Note |
 |---|---|---|---|
@@ -67,7 +71,7 @@ export const exampleEquipment: EquipmentDoc = {
   ],
 };
 
-export const AI_PROMPT_FR = `Tu prépares des données pour l'application « workout planner ». Lis la spécification du format (adresse ci-dessous ou texte collé), puis réponds UNIQUEMENT avec le document demandé : un seul bloc de code, sans commentaire avant ni après. Respecte exactement les noms de champs ; n'invente aucun champ. Les charges sont en kg, les repos en secondes (JSON) ou « 90 s » / « 2 min » (Markdown). N'utilise que le matériel de la maison que je t'ai donné. Ce sont des suggestions générales, pas un avis médical.`;
+export const AI_PROMPT_FR = `Tu prépares des données pour l'application « workout planner ». Lis la spécification du format (adresse ci-dessous ou texte collé), puis réponds UNIQUEMENT avec le document demandé : un seul bloc de code, sans commentaire avant ni après. Respecte exactement les noms de champs ; n'invente aucun champ. Les charges sont en kg, les repos en secondes (JSON) ou « 90 s » / « 2 min » (Markdown). N'utilise que le matériel de la maison que je t'ai donné, et pour chaque exercice indique la pièce (\`room\`) où se trouve son matériel, telle qu'elle est nommée dans l'équipement. Ce sont des suggestions générales, pas un avis médical.`;
 
 export const FORMAT_SPEC_MD = `# workout planner — copy-and-paste formats
 
@@ -92,7 +96,7 @@ Fields:
 - \`format\` (required): exactly \`"${WORKOUT_FORMAT}"\`.
 - \`name\` (required, text, up to 100): title of the sheet.
 - \`subtitle\`, \`objective\` (optional text), \`durationMin\` (optional integer, minutes), \`notes\` (optional text): header of the sheet, only displayed.
-- \`exercises\` (required, 1 to 40): in the order they are done. Each has \`name\` (required, up to 80), \`notes\` (optional: technique, intent) and \`sets\`.
+- \`exercises\` (required, 1 to 40): in the order they are done. Each has \`name\` (required, up to 80), \`notes\` (optional: technique, intent), \`room\` (optional, up to 60: the room where the exercise is done, written exactly as the \`room\` of its equipment in the home's equipment document; if it needs equipment from several rooms, give the room where most of the work happens) and \`sets\`.
 - \`sets\` (required, 1 to 30 after expansion): in the order they are done, including warm-up sets. Each set has:
   - \`reps\` (required integer, 1 to 500): target repetitions. For a hold (plank), use \`1\` and write the duration in \`note\`.
   - \`restSec\` (required integer, 0 to 1800): rest after this set, in seconds.
@@ -109,7 +113,7 @@ ${exampleWorkoutMarkdown}\`\`\`
 Rules:
 
 - First line: \`# Title\`. Then optional lines \`Sous-titre:\`, \`Objectif:\`, \`Durée:\` (minutes), \`Notes:\`.
-- One \`## Exercise name\` per exercise, an optional \`Notes:\` line, then one table.
+- One \`## Exercise name\` per exercise, an optional \`Pièce:\` line (the room, same meaning as \`room\` in JSON), an optional \`Notes:\` line, then one table.
 - Table columns (header names, any order): \`Série\` (ignored), \`Séries\` (repeat count), \`Reps\` (required), \`Charge (kg)\` (empty or \`PDC\` = bodyweight), \`Repos\` (required: \`90 s\`, \`2 min\`, \`1 min 30\`), \`Note\`.
 - Any other line is an error.
 
@@ -126,7 +130,7 @@ Fields:
 - \`format\` (required): exactly \`"${EQUIPMENT_FORMAT}"\`.
 - \`barKg\` (optional number): weight of the barbell; omit if there is none.
 - \`plates\` (required, up to 12): the plate inventory. \`kg\` is the weight of one plate and \`count\` how many plates in total (both sides together). Plates go in pairs, so 4 plates of 5 kg give 2 per side.
-- \`items\` (required, up to 200): every other piece of equipment. Each has \`name\`, \`category\`, \`quantity\` (integer, at least 1), optional \`weightKg\` (one unit) and \`note\` (limits, details such as "6 km/h max").
+- \`items\` (required, up to 200): every other piece of equipment. Each has \`name\`, \`category\`, \`quantity\` (integer, at least 1), optional \`weightKg\` (one unit), \`room\` (where it is kept, e.g. "garage"; a workout then names this room on its exercises) and \`note\` (limits, details such as "6 km/h max").
 - \`category\` is one of: \`bench_support\` (benches, racks, bars, anchor points), \`free_weights\` (dumbbells, kettlebells, weighted bags), \`resistance\` (bands, cables, straps), \`cardio\`, \`conditioning\` (ropes, boxes), \`mobility\` (mats, yoga), \`other\`.
 
 ## JSON Schemas
