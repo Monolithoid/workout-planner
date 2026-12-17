@@ -98,6 +98,20 @@ describe("Google sign-in", () => {
     expect((await get(c2.app, "/api/me", c2.cookieOf(cb2))).json().picture).toBeNull();
   });
 
+  it("lets a user delete their own account, except the last admin", async () => {
+    const c = await boot();
+    const { cb } = await c.login("boss@example.org");
+    const cookie = c.cookieOf(cb);
+    const del = (ck: string | undefined) => c.app.inject({ method: "DELETE", url: "/api/me", headers: { cookie: ck!, origin: URL_ } });
+    expect((await del(cookie)).statusCode).toBe(409);
+    c.service.ensureUser("guest@example.org");
+    const { cb: cb2 } = await c.login("guest@example.org");
+    const guest = c.cookieOf(cb2);
+    expect((await del(guest)).statusCode).toBe(204);
+    expect((await get(c.app, "/api/me", guest)).statusCode).toBe(401);
+    expect((await c.login("guest@example.org")).cb.headers.location).toBe("/?login=denied");
+  });
+
   it("refuses someone who is not on the guest list", async () => {
     const c = await boot();
     const { cb } = await c.login("stranger@example.org");

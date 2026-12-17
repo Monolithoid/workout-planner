@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { HeartRateChart } from "./HeartRateChart";
-import { api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
+import { ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
 import { Editor } from "./Editor";
@@ -87,7 +87,7 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
         {tab === "watch" && <WatchSimulator />}
         {tab === "history" && <History />}
         {tab === "devices" && <Devices />}
-        {tab === "settings" && <Settings me={me} onMe={onMe} />}
+        {tab === "settings" && <Settings me={me} onMe={onMe} onDeleted={onLogout} />}
         {tab === "admin" && <Admin myEmail={me.email} />}
       </main>
     </>
@@ -220,7 +220,8 @@ function History() {
   );
 }
 
-function Settings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
+function Settings({ me, onMe, onDeleted }: { me: Me; onMe: (m: Me) => void; onDeleted: () => void }) {
+  const [error, setError] = useState<string | null>(null);
   const [nick, setNick] = useState(me.nickname ?? "");
   const [saved, setSaved] = useState(false);
   const save = () => void api.setNickname(nick.trim() || null).then((m) => { onMe(m); setNick(m.nickname ?? ""); setSaved(true); });
@@ -236,6 +237,12 @@ function Settings({ me, onMe }: { me: Me; onMe: (m: Me) => void }) {
         </span>
         <small>Affiché dans le menu à la place de ton nom Google. Vide : ton nom Google.{saved && " Enregistré."}</small>
       </label>
+      <h3>Supprimer mon compte</h3>
+      <p className="hint">Efface définitivement tes séances, ton historique, tes maisons, tes montres et ton accès. Pour revenir, il faudra être réinvité.</p>
+      {error && <p className="error">{error}</p>}
+      <button className="ghost danger" onClick={() => void confirmDialog("Supprimer définitivement ton compte et toutes tes données ?", { okLabel: "Supprimer mon compte", danger: true }).then((yes) => {
+        if (yes) api.deleteAccount().then(onDeleted).catch((e: unknown) => setError(e instanceof ApiError && e.code === "last_admin" ? "Tu es le dernier administrateur actif : nomme-en un autre d'abord." : "Suppression impossible."));
+      })}>Supprimer mon compte</button>
     </>
   );
 }

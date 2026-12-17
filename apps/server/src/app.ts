@@ -156,6 +156,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return { email: u.email, name: u.name, nickname: u.nickname, picture: u.picture, role: u.role };
       });
 
+      api.delete("/me", async (req, reply) => {
+        const id = uid(req);
+        service.deleteOwnAccount(id);
+        hub.disconnect(id);
+        return reply.status(204).send();
+      });
+
       // Guest list: only admins. Nobody signs in without being added here (or being ADMIN_EMAIL).
       const admin = (req: FastifyRequest) => {
         const u = (req as FastifyRequest & { user: User }).user;
