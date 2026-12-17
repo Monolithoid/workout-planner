@@ -157,6 +157,8 @@ function History() {
   const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<HrDetail | null>(null);
   const [loadsFor, setLoadsFor] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pick = (id: string) => setPicked((p) => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; });
   const toggle = (id: string) => {
     if (open === id) return setOpen(null);
     setOpen(id);
@@ -167,11 +169,22 @@ function History() {
   useEffect(load, [load]);
   if (!items) return null;
   if (items.length === 0) return <p className="empty">Aucune séance terminée pour l'instant.</p>;
+  const chosen = items.filter((h) => picked.has(h.id));
+  const removeChosen = () =>
+    void confirmDialog(`Supprimer ${chosen.length} séance${chosen.length > 1 ? "s" : ""} de l'historique ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
+      if (!yes) return;
+      void Promise.allSettled(chosen.map((h) => api.deleteSession(h.id))).then(() => { setPicked(new Set()); load(); });
+    });
   return (
+    <>
+    <div className="row">
+      <label><input type="checkbox" checked={chosen.length === items.length} onChange={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map((h) => h.id)))} /> Tout sélectionner</label>
+      {chosen.length > 0 && <button className="ghost danger" onClick={removeChosen}>Supprimer la sélection ({chosen.length})</button>}
+    </div>
     <ul className="cards">
       {items.map((h) => (
         <li key={h.id}>
-          <strong>{h.workoutName}</strong>
+          <label className="pick"><input type="checkbox" checked={picked.has(h.id)} onChange={() => pick(h.id)} aria-label={`Sélectionner ${h.workoutName}`} /> <strong>{h.workoutName}</strong></label>
           <span>
             {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
@@ -193,6 +206,7 @@ function History() {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
