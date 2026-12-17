@@ -167,7 +167,8 @@ function Devices() {
   useEffect(load, [load]);
   const [sens, setSens] = useState(5);
   const [gap, setGap] = useState(12);
-  useEffect(() => void api.settings().then((r) => { setSens(r.repSensitivity); setGap(r.repGap); }), []);
+  const [peaks, setPeaks] = useState(2);
+  useEffect(() => void api.settings().then((r) => { setSens(r.repSensitivity); setGap(r.repGap); setPeaks(r.repPeaks); }), []);
   return (
     <>
       <div className="row"><h2>Appareils</h2><button onClick={() => void api.pairingCode().then(setCode)}>Appairer une montre</button></div>
@@ -181,6 +182,14 @@ function Devices() {
         Délai minimum entre deux répétitions : {(gap / 10).toFixed(1)} s
         <input type="range" min={3} max={30} value={gap} onChange={(e) => setGap(Number(e.target.value))} onPointerUp={() => void api.saveSettings({ repGap: gap })} onKeyUp={() => void api.saveSettings({ repGap: gap })} />
         <small>Plus court = compte des répétitions rapides (risque de doubles comptages). Plus long = ignore les mouvements parasites entre deux répétitions.</small>
+      </label>
+      <label className="sens">
+        Mouvements comptés pour une répétition
+        <select value={peaks} onChange={(e) => { const v = Number(e.target.value); setPeaks(v); void api.saveSettings({ repPeaks: v }); }}>
+          <option value={2}>2 : l'aller et le retour se voient (la montre compte un sur deux)</option>
+          <option value={1}>1 : un seul mouvement par répétition</option>
+        </select>
+        <small>Si la montre compte deux fois chaque répétition, garde 2.</small>
       </label>
       <ul className="cards">
         {devices.map((d) => (

@@ -37,7 +37,7 @@ interface Socket {
 }
 
 const inviteSchema = z.object({ email: z.string().email().max(200), role: z.enum(["admin", "user"]).optional() });
-const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9).optional(), repGap: z.number().int().min(3).max(30).optional() });
+const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9).optional(), repGap: z.number().int().min(3).max(30).optional(), repPeaks: z.number().int().min(1).max(2).optional() });
 const userPatchSchema = z.object({ active: z.boolean().optional(), role: z.enum(["admin", "user"]).optional() });
 
 class Hub {
@@ -243,12 +243,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       api.post("/pairing-codes", { config: { rateLimit: opts.rateLimit === false ? false : { max: 10, timeWindow: "1 minute" } } }, async (req, reply) =>
         reply.status(201).send(service.createPairingCode(uid(req))),
       );
-      const settings = (userId: string) => ({ repSensitivity: service.getRepSensitivity(userId), repGap: service.getRepGap(userId) });
+      const settings = (userId: string) => ({ repSensitivity: service.getRepSensitivity(userId), repGap: service.getRepGap(userId), repPeaks: service.getRepPeaks(userId) });
       api.get("/settings", async (req) => settings(uid(req)));
       api.put("/settings", async (req) => {
         const b = parse(settingsSchema, req.body);
         if (b.repSensitivity !== undefined) service.setRepSensitivity(uid(req), b.repSensitivity);
         if (b.repGap !== undefined) service.setRepGap(uid(req), b.repGap);
+        if (b.repPeaks !== undefined) service.setRepPeaks(uid(req), b.repPeaks);
         return settings(uid(req));
       });
       api.get("/devices", async (req) => ({ devices: service.listDevices(uid(req)) }));
@@ -281,8 +282,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         },
       );
 
-      // Detection settings chosen on the site, sent with every state ("sens" 1-9, "gap" tenths of a second).
-      const watchSettings = (userId: string) => ({ sens: service.getRepSensitivity(userId), gap: service.getRepGap(userId) });
+      // Detection settings chosen on the site, sent with every state ("sens" 1-9, "gap" tenths of a second, "pk" peaks per rep, 1 or 2).
+      const watchSettings = (userId: string) => ({ sens: service.getRepSensitivity(userId), gap: service.getRepGap(userId), pk: service.getRepPeaks(userId) });
 
       const device = (req: FastifyRequest) => {
         const h = req.headers.authorization;

@@ -394,6 +394,10 @@ class Client {
         if (v instanceof Number) {
             _detector.sensitivity = v;
         }
+        var k = data["pk"];
+        if (k instanceof Number && k >= 1) {
+            _detector.peaksPerRep = k;
+        }
         var g = data["gap"];
         if (g instanceof Number) {
             _detector.gapDs = g;

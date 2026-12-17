@@ -124,7 +124,9 @@ Rules:
 The user sets it on the site (1 to 9, default 5; `GET/PUT /api/settings`,
 `{"repSensitivity":7}`). `/watch/start`, `/watch/state` and `/watch/events` answer with it as a
 top-level `"sens"` next to `rev` and `s`; the watch applies it to its accelerometer detector
-(higher = detects gentler movements).
+(higher = detects gentler movements). The same responses carry `"gap"` (shortest time between two
+movement peaks, tenths of a second, 3 to 30) and `"pk"` (peaks that make one rep: 2 when the way up and
+the way down both show, else 1). They are set with `repGap` and `repPeaks` in `/api/settings`.
 
 ## Site API (for reference)
 
