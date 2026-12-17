@@ -45,24 +45,35 @@ class ConfirmView extends WatchUi.View {
     }
 }
 
-class ConfirmDelegate extends WatchUi.BehaviorDelegate {
+// Raw input delegate: a touch press must reach onTap with its coordinates (the behavior
+// handlers turned every press into "select" and validated the set).
+class ConfirmDelegate extends WatchUi.InputDelegate {
     private var _view as ConfirmView;
     private var _client as Client;
+    private var _lastPress = -1000;
 
     function initialize(view as ConfirmView, client as Client) {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
         _view = view;
         _client = client;
     }
 
-    // START button: validate.
-    function onSelect() as Boolean {
-        validate();
-        return true;
-    }
-
     // Touch: red minus, green plus, green Validate button.
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        return press(evt);
+    }
+
+    // Some watches report a plain press only as a release: same action, once per press.
+    function onRelease(evt as WatchUi.ClickEvent) as Boolean {
+        return press(evt);
+    }
+
+    private function press(evt as WatchUi.ClickEvent) as Boolean {
+        var now = System.getTimer();
+        if (now - _lastPress < 300) {
+            return true;
+        }
+        _lastPress = now;
         var xy = evt.getCoordinates();
         var size = System.getDeviceSettings().screenHeight;
         var x = xy[0] * REF / size;
@@ -92,25 +103,26 @@ class ConfirmDelegate extends WatchUi.BehaviorDelegate {
         WatchUi.requestUpdate();
     }
 
-    function onPreviousPage() as Boolean {
-        if (_view.count < _view.target) {
-            _view.count += 1;
+    // Buttons: UP / DOWN change the count, START validates, BACK resumes the set.
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        var key = evt.getKey();
+        if (key == WatchUi.KEY_UP) {
+            change(1);
+        } else if (key == WatchUi.KEY_DOWN) {
+            change(-1);
+        } else if (key == WatchUi.KEY_ENTER) {
+            validate();
+        } else if (key == WatchUi.KEY_ESC) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            _client.resumeSet(_view.count);
+        } else {
+            return false;
         }
-        WatchUi.requestUpdate();
         return true;
     }
 
-    function onNextPage() as Boolean {
-        if (_view.count > 0) {
-            _view.count -= 1;
-        }
-        WatchUi.requestUpdate();
+    // A swipe must not close the screen without validating.
+    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
         return true;
-    }
-
-    // BACK: the set was not over, keep counting.
-    function onBack() as Boolean {
-        _client.resumeSet(_view.count);
-        return false;
     }
 }

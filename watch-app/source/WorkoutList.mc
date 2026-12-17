@@ -109,7 +109,9 @@ class WorkoutListView extends WatchUi.View {
     }
 }
 
-class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
+// Raw input delegate: on the real watch a touch press reached the behavior handlers as
+// "select" without coordinates, so every press chose the middle card.
+class WorkoutListDelegate extends WatchUi.InputDelegate {
     private var _view as WorkoutListView;
     private var _client as Client;
     private var _lastY = 0;
@@ -118,7 +120,7 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
     private var _done = false;   // a card was chosen: ignore the other touch events of the same press
 
     function initialize(view as WorkoutListView, client as Client) {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
         _view = view;
         _client = client;
     }
@@ -166,32 +168,27 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         return true;  // handled by onDrag; do not let a swipe close the list
     }
 
-    // UP / DOWN buttons: one card at a time.
-    function onNextPage() as Boolean {
-        _view.scrollBy(CARD_STEP);
-        return true;
-    }
-
-    function onPreviousPage() as Boolean {
-        _view.scrollBy(-CARD_STEP);
-        return true;
-    }
-
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         var y = evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight;
         choose(_view.cardAt(y));
         return true;
     }
 
-    // START button: the card in the middle of the screen.
-    function onSelect() as Boolean {
-        choose(_view.cardAt(REF / 2));
-        return true;
-    }
-
-    function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
-        _client.listClosed(null);
+    // Buttons: UP / DOWN scroll one card, START chooses the card in the middle, BACK closes.
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        var key = evt.getKey();
+        if (key == WatchUi.KEY_DOWN) {
+            _view.scrollBy(CARD_STEP);
+        } else if (key == WatchUi.KEY_UP) {
+            _view.scrollBy(-CARD_STEP);
+        } else if (key == WatchUi.KEY_ENTER) {
+            choose(_view.cardAt(REF / 2));
+        } else if (key == WatchUi.KEY_ESC) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            _client.listClosed(null);
+        } else {
+            return false;
+        }
         return true;
     }
 
