@@ -43,6 +43,14 @@ class WorkoutListView extends WatchUi.View {
         return (rel % CARD_STEP < CARD_H && i < _items.size()) ? i : -1;
     }
 
+    // Card closest to the middle of the screen (START button), whatever the number of cards.
+    function middleCard() as Number {
+        var i = (offset + REF / 2 - LIST_TOP - CARD_H / 2 + CARD_STEP / 2) / CARD_STEP;
+        if (i < 0) { i = 0; }
+        if (i > _items.size() - 1) { i = _items.size() - 1; }
+        return i;
+    }
+
     function idOf(i as Number) {
         return _items[i]["id"];
     }
@@ -174,7 +182,7 @@ class WorkoutListDelegate extends WatchUi.InputDelegate {
         return true;
     }
 
-    // Buttons: UP / DOWN scroll one card, START chooses the card in the middle, BACK closes.
+    // Buttons: UP / DOWN scroll one card, START chooses the card closest to the middle, BACK closes.
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         var key = evt.getKey();
         if (key == WatchUi.KEY_DOWN) {
@@ -182,7 +190,7 @@ class WorkoutListDelegate extends WatchUi.InputDelegate {
         } else if (key == WatchUi.KEY_UP) {
             _view.scrollBy(-CARD_STEP);
         } else if (key == WatchUi.KEY_ENTER) {
-            choose(_view.cardAt(REF / 2));
+            choose(_view.middleCard());
         } else if (key == WatchUi.KEY_ESC) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             _client.listClosed(null);
