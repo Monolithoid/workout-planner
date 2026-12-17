@@ -16,7 +16,7 @@ export interface HrDetail {
   sets: { exerciseIndex: number; setIndex: number; reps: number; targetReps: number; loadKg: number | null; startSec: number | null; endSec: number | null }[];
   samples: [number, number][];
 }
-export interface Settings { repSensitivity: number; repGap: number }
+export interface Settings { repSensitivity: number; repGap: number; repPeaks: number }
 export interface Device { id: string; name: string; createdAt: number; lastSeenAt: number | null; revoked: boolean }
 
 export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }

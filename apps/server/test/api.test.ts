@@ -310,9 +310,12 @@ describe("rep sensitivity", () => {
     expect((await me.put("/api/settings", { repSensitivity: 8 })).json.repSensitivity).toBe(8);
     expect((await watch.get("/watch/state")).json.sens).toBe(8);
     expect((await watch.get("/watch/state")).json.gap).toBe(12);
-    expect((await me.put("/api/settings", { repGap: 5 })).json).toEqual({ repSensitivity: 8, repGap: 5 });
+    expect((await me.put("/api/settings", { repGap: 5 })).json).toEqual({ repSensitivity: 8, repGap: 5, repPeaks: 2 });
     expect((await watch.get("/watch/state")).json.gap).toBe(5);
     expect((await me.put("/api/settings", { repGap: 2 })).status).toBe(400);
+    expect((await me.put("/api/settings", { repPeaks: 1 })).json.repPeaks).toBe(1);
+    expect((await watch.get("/watch/state")).json.pk).toBe(1);
+    expect((await me.put("/api/settings", { repPeaks: 3 })).status).toBe(400);
     expect((await me.put("/api/settings", { repSensitivity: 10 })).status).toBe(400);
     expect((await me.put("/api/settings", { repSensitivity: 0 })).status).toBe(400);
   });

@@ -16,6 +16,7 @@ class Detector {
     var samples = 0;        // samples received since start (0 = the sensor sends nothing)
     var level = 0;          // current smoothed signal, milli-g
     var error = null;       // why the sensor could not start
+    var peaksPerRep = 2;    // bumps that make one rep (the way up and the way down both show), set on the site
     var gapDs = 12;         // shortest time between two reps, tenths of a second, set on the site
     var sensitivity = 5;    // 1 (least) to 9 (most), set on the site
     private var _onRep;     // Method called with no argument for each rep
@@ -24,6 +25,7 @@ class Detector {
     private var _smooth = 0.0;
     private var _armed = true;
     private var _gap = 0;
+    private var _peaks = 0;     // bumps seen since the last rep
     private var _primed = false;
 
     function initialize(onRep) {
@@ -60,6 +62,7 @@ class Detector {
         _primed = false;
         _armed = true;
         _gap = 1000;
+        _peaks = 0;
         _smooth = 0.0;
     }
 
@@ -107,7 +110,12 @@ class Detector {
         if (_armed && _smooth > threshold && _gap * 10 >= gapDs * SAMPLE_RATE) {
             _armed = false;
             _gap = 0;
-            return true;
+            _peaks += 1;
+            if (_peaks >= peaksPerRep) {
+                _peaks = 0;
+                return true;
+            }
+            return false;
         }
         if (!_armed && _smooth < threshold / 2) {
             _armed = true;

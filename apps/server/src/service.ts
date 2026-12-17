@@ -88,6 +88,14 @@ export class Service {
   setRepSensitivity(userId: string, value: number): void {
     this.db.prepare("UPDATE users SET rep_sensitivity = ? WHERE id = ?").run(value, userId);
   }
+  /** Movement peaks that make one rep: 2 when the way up and the way down both show (default), else 1. */
+  getRepPeaks(userId: string): number {
+    const r = this.db.prepare("SELECT rep_peaks AS v FROM users WHERE id = ?").get(userId) as { v: number } | undefined;
+    return r?.v ?? 2;
+  }
+  setRepPeaks(userId: string, value: number): void {
+    this.db.prepare("UPDATE users SET rep_peaks = ? WHERE id = ?").run(value, userId);
+  }
   /** Shortest time between two detected reps, in tenths of a second (3 to 30). */
   getRepGap(userId: string): number {
     const r = this.db.prepare("SELECT rep_gap_ds AS v FROM users WHERE id = ?").get(userId) as { v: number } | undefined;
