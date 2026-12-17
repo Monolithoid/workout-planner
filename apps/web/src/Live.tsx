@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PlannedExercise } from "@workout/session";
 import { api, fmtDuration } from "./api";
 import { confirmDialog } from "./Dialog";
-import { useCountdown, type Live } from "./live";
+import { useCountdown, type Live, type Plan } from "./live";
 
 /** Keep the screen on while a session is shown (phone propped up, TV). */
 function useWakeLock(on: boolean) {
@@ -65,6 +65,32 @@ function PlanSheet({ live, onClose }: { live: Live; onClose: () => void }) {
   );
 }
 
+/** Load really used in the last finished set, typed here (never on the watch). Saved on OK, Enter or leaving the field. */
+function LastLoad({ plan, sessionId }: { plan: Plan; sessionId?: string }) {
+  const last = plan.done[plan.done.length - 1];
+  const key = last ? `${last.exerciseIndex}.${last.setIndex}` : "";
+  const planned = last?.loadKg === null || last === undefined ? "" : String(last.loadKg);
+  const [val, setVal] = useState(planned);
+  const [shownKey, setShownKey] = useState(key);
+  if (key !== shownKey) { setShownKey(key); setVal(planned); }
+  if (!last) return null;
+  const save = () => {
+    const n = Number(val.replace(",", "."));
+    const loadKg = val.trim() === "" || !Number.isFinite(n) ? null : Math.min(1000, Math.max(0, n));
+    if (loadKg === last.loadKg || !sessionId) return;
+    void api.setLoads(sessionId, [{ exerciseIndex: last.exerciseIndex, setIndex: last.setIndex, loadKg }]).catch(() => undefined);
+  };
+  return (
+    <label className="last-load">
+      Charge utilisée, série {last.setIndex + 1} · {plan.workout.exercises[last.exerciseIndex]?.name}
+      <span className="row">
+        <input type="number" inputMode="decimal" min={0} max={1000} step={0.5} value={val} onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /> kg
+        <button className="ghost small" onClick={save}>OK</button>
+      </span>
+    </label>
+  );
+}
+
 /** Session screen for a phone or a TV: the number fills the screen, thumb-sized buttons at the bottom. */
 export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void }) {
   const v = live.view;
@@ -88,6 +114,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
       {v.phase === "finished" ? (
         <>
           <h1 className="exercise">Bravo, séance terminée</h1>
+          {live.plan && <LastLoad plan={live.plan} sessionId={live.sessionId} />}
           <div className="controls"><button onClick={onClose}>Retour</button></div>
         </>
       ) : (
@@ -110,6 +137,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
             {upcoming && <div>Exercice suivant : <strong>{upcoming.name}</strong> · {summarize(upcoming)}</div>}
             {!upcoming && v.exerciseNumber === v.exerciseCount && <div>Dernier exercice</div>}
           </div>
+          {live.plan && (v.phase === "rest" || v.phase === "ready") && <LastLoad plan={live.plan} sessionId={live.sessionId} />}
           <div className="controls">
             {v.phase === "ready" && <button className="main" onClick={() => send({ type: "set_started" })}>Démarrer la série</button>}
             {v.phase === "set" && (

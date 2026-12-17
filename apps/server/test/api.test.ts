@@ -230,6 +230,16 @@ describe("site controls", () => {
     await me.put(`/api/sessions/${h.id}/loads`, { sets: [{ ...body.sets[0], loadKg: null }] });
     expect((await me.get("/api/sessions/history")).json.sessions[0].completedSets[0].loadKg).toBeUndefined();
   });
+  it("lets the site fix the load of a set while the session runs", async () => {
+    ctx = await setup();
+    const { me, watch } = await startWithWatch(ctx);
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 }), ev("set_finished")] });
+    const id = (await me.get("/api/sessions/active")).json.id;
+    expect((await me.put(`/api/sessions/${id}/loads`, { sets: [{ exerciseIndex: 0, setIndex: 0, loadKg: 31 }] })).status).toBe(200);
+    const row = ctx.db.prepare("SELECT state FROM sessions WHERE id = ?").get(id) as { state: string };
+    expect(JSON.parse(row.state).completed[0].loadKg).toBe(31);
+    expect((await me.get("/api/sessions/active")).json.view.phase).toBe("rest");
+  });
   it("refuses to delete a running session", async () => {
     ctx = await setup();
     const { me } = await startWithWatch(ctx);

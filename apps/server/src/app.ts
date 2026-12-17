@@ -86,7 +86,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   // ---- realtime ----
   // The plan (header, notes, all exercises) goes to the site only; the watch gets the small view.
-  const plan = (rec: SessionRecord) => ({ name: rec.workoutName, workout: rec.state.workout });
+  const plan = (rec: SessionRecord) => ({
+    name: rec.workoutName,
+    workout: rec.state.workout,
+    done: rec.state.completed.map((c) => ({ exerciseIndex: c.exerciseIndex, setIndex: c.setIndex, reps: c.reps, loadKg: c.loadKg ?? null })),
+  });
   const publish = (rec: SessionRecord) => hub.publish(rec.userId, { type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec) });
 
   function schedule(rec: SessionRecord) {
@@ -244,7 +248,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       // Loads really used, typed on the site (the watch never asks for them).
       api.put<{ Params: { id: string } }>("/sessions/:id/loads", async (req) => {
         const rec = service.setCompletedLoads(uid(req), req.params.id, parse(loadsSchema, req.body).sets);
-        if (rec.status === "active") publish(rec);
+        publish(rec);
         return { id: rec.id };
       });
       api.get("/sessions/history", async (req) => ({ sessions: service.history(uid(req)) }));
