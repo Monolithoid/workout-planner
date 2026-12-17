@@ -97,7 +97,7 @@ class ConfirmDelegate extends WatchUi.InputDelegate {
 
     private function change(d as Number) as Void {
         var n = _view.count + d;
-        if (n >= 0 && n <= _view.target) {
+        if (n >= 0 && n <= 99) {
             _view.count = n;
         }
         WatchUi.requestUpdate();

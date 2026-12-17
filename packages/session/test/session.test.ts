@@ -103,6 +103,11 @@ describe("idempotence and corrections", () => {
     const s = run(createSession(workout), [{ type: "set_started" }, T0], [{ type: "rep_corrected", total: 3 }, T0]);
     expect(s.phase).toBe("rest");
   });
+  it("a correction past the target keeps the extra reps", () => {
+    const s = run(createSession(workout), [{ type: "set_started" }, T0], [{ type: "rep_corrected", total: 5 }, T0]);
+    expect(s.phase).toBe("rest");
+    expect(s.completed[0]?.reps).toBe(5);
+  });
   it("events that do not fit the phase change nothing", () => {
     const s = createSession(workout);
     for (const e of [{ type: "rep", total: 1 }, { type: "set_finished" }, { type: "rest_skipped" }, { type: "resume" }] as SessionEvent[]) {

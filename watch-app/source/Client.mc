@@ -118,16 +118,15 @@ class Client {
         return "Mouvement " + _detector.level + " / " + _detector.threshold().toNumber();
     }
 
-    // A rep seen by the accelerometer. The last rep of the target is not sent: the user
-    // confirms the set first, because the server ends the set as soon as the target is reached.
+    // A rep seen by the accelerometer. From the target on, reps are only counted here and not
+    // sent: the server would end the set. The user finishes the set when done (START), may go
+    // past the planned reps, and confirms the count, which the server then takes as it is.
     function onDetectedRep() as Void {
         if (_confirming || state == null || !state["phase"].equals("set") || state["paused"]) {
             return;
         }
         localReps += 1;
-        if (localReps >= state["targetReps"]) {
-            askConfirm();
-        } else {
+        if (localReps < state["targetReps"]) {
             push("rep", localReps);
         }
         WatchUi.requestUpdate();
@@ -405,7 +404,9 @@ class Client {
             return;
         }
         state = s;
-        if (_queue.size() == 0 && !_confirming) {
+        // Past the target the count only lives on the watch: do not overwrite it with the server's.
+        var past = s["phase"].equals("set") && localReps >= s["targetReps"];
+        if (_queue.size() == 0 && !_confirming && !past) {
             localReps = s["reps"];
         }
         if (s["phase"].equals("set") && !s["paused"] && !_confirming) {
