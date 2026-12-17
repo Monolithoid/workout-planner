@@ -31,6 +31,7 @@ class Client {
     private var _detector = null;        // counts reps from the accelerometer during a set
     private var _pendingStart = null;    // workout chosen while a request was still running
     private var _confirming = false;     // end-of-set confirmation on screen
+    private var _restBuzzed = false;     // the end of this rest already vibrated
 
     function start() {
         _token = Application.Storage.getValue("token");
@@ -70,6 +71,7 @@ class Client {
                 // some firmwares refuse it: the screen then just turns off as usual
             }
         }
+        buzzWhenRestEnds();
         if (_ticks % 3 == 0) {
             poll();
         }
@@ -101,6 +103,21 @@ class Client {
         }
         if (bpm != null && bpm >= 20 && bpm <= 260) {
             push("heart_rate", null, bpm);
+        }
+    }
+
+    // One vibration when the rest countdown reaches zero (not when the user skips the rest).
+    private function buzzWhenRestEnds() as Void {
+        if (_restBuzzed || state == null || !state["phase"].equals("rest") || state["paused"] || restRemaining() > 0) {
+            return;
+        }
+        _restBuzzed = true;
+        try {
+            if (Attention has :vibrate) {
+                Attention.vibrate([new Attention.VibeProfile(100, 500), new Attention.VibeProfile(0, 200), new Attention.VibeProfile(100, 500)]);
+            }
+        } catch (e) {
+            // no vibration motor, or refused: the countdown still shows zero
         }
     }
 
@@ -462,6 +479,9 @@ class Client {
         }
         if (s["phase"].equals("rest")) {
             restEnd = Time.now().value() + s["restRemainingSec"];
+            if (s["restRemainingSec"] > 1) {
+                _restBuzzed = false;  // a new rest (or a resumed one): buzz again at its end
+            }
         }
     }
 
