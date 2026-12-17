@@ -1,8 +1,10 @@
 import Toybox.Application;
+import Toybox.Activity;
 import Toybox.Attention;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.PersistedContent;
+import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Timer;
@@ -62,12 +64,44 @@ class Client {
         _ticks += 1;
         // Arm movements turn the display off: keep it lit while a set runs or is being confirmed.
         if ((_confirming || (state != null && state["phase"].equals("set"))) && Attention has :backlight) {
-            Attention.backlight(true);
+            try {
+                Attention.backlight(true);
+            } catch (e) {
+                // some firmwares refuse it: the screen then just turns off as usual
+            }
         }
         if (_ticks % 3 == 0) {
             poll();
         }
+        if (_ticks % 5 == 0) {
+            sendHeartRate();
+        }
         WatchUi.requestUpdate();
+    }
+
+    // Latest heart rate, sent every 5 s while a workout is running (server accepts 20 to 260).
+    private function sendHeartRate() as Void {
+        if (state == null || !(state["phase"] instanceof String) || state["phase"].equals("finished")) {
+            return;
+        }
+        var bpm = null;
+        try {
+            var act = Activity.getActivityInfo();
+            if (act != null) {
+                bpm = act.currentHeartRate;
+            }
+            if (bpm == null) {
+                var info = Sensor.getInfo();
+                if (info != null) {
+                    bpm = info.heartRate;
+                }
+            }
+        } catch (e) {
+            bpm = null;  // heart rate is optional: never let it stop the app
+        }
+        if (bpm != null && bpm >= 20 && bpm <= 260) {
+            push("heart_rate", null, bpm);
+        }
     }
 
     function restRemaining() as Number {
@@ -90,13 +124,13 @@ class Client {
         }
         var phase = state["phase"];
         if (state["paused"]) {
-            push("resume", null);
+            push("resume", null, null);
         } else if (phase.equals("ready")) {
-            push("set_started", null);
+            push("set_started", null, null);
         } else if (phase.equals("set")) {
             askConfirm();
         } else if (phase.equals("rest")) {
-            push("rest_skipped", null);
+            push("rest_skipped", null, null);
         }
     }
 
@@ -132,7 +166,7 @@ class Client {
         }
         localReps += 1;
         if (localReps < state["targetReps"]) {
-            push("rep", localReps);
+            push("rep", localReps, null);
         }
         WatchUi.requestUpdate();
     }
@@ -151,9 +185,9 @@ class Client {
     function confirmSet(count as Number) as Void {
         _confirming = false;
         localReps = count;
-        push("rep_corrected", count);
+        push("rep_corrected", count, null);
         if (count < state["targetReps"]) {
-            push("set_finished", null);
+            push("set_finished", null, null);
         }
     }
 
@@ -187,15 +221,15 @@ class Client {
         if (id.equals("finish")) {
             endSet();
         } else if (id.equals("pause")) {
-            push(state["paused"] ? "resume" : "pause", null);
+            push(state["paused"] ? "resume" : "pause", null, null);
         } else if (id.equals("minus") || id.equals("plus")) {
             if (state["phase"].equals("set")) {
                 var n = localReps + (id.equals("plus") ? 1 : -1);
                 localReps = (n < 0) ? 0 : n;
-                push("rep_corrected", localReps);
+                push("rep_corrected", localReps, null);
             }
         } else if (id.equals("stop")) {
-            push("workout_finished", null);
+            push("workout_finished", null, null);
         }
     }
 
@@ -249,12 +283,15 @@ class Client {
 
     // ---- events ----
 
-    private function push(type, total) {
+    private function push(type, total, bpm) {
         _seq += 1;
         Application.Storage.setValue("seq", _seq);
         var e = { "id" => _idPrefix + "-" + _seq.toString(), "seq" => _seq, "type" => type };
         if (total != null) {
             e["total"] = total;
+        }
+        if (bpm != null) {
+            e["bpm"] = bpm;
         }
         _queue.add(e);
         send();
