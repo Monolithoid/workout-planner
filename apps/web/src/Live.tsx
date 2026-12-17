@@ -74,18 +74,23 @@ function LastLoad({ plan, sessionId }: { plan: Plan; sessionId?: string }) {
   const [shownKey, setShownKey] = useState(key);
   if (key !== shownKey) { setShownKey(key); setVal(planned); }
   if (!last) return null;
-  const save = () => {
-    const n = Number(val.replace(",", "."));
-    const loadKg = val.trim() === "" || !Number.isFinite(n) ? null : Math.min(1000, Math.max(0, n));
+  const base = plan.workout.exercises[last.exerciseIndex]?.sets[last.setIndex]?.loadKg ?? 0;
+  const lo = Math.max(0, base - 10);
+  const hi = base + 10;
+  const save = (text = val) => {
+    const n = Number(text.replace(",", "."));
+    const loadKg = text.trim() === "" || !Number.isFinite(n) ? null : Math.min(1000, Math.max(0, n));
     if (loadKg === last.loadKg || !sessionId) return;
     void api.setLoads(sessionId, [{ exerciseIndex: last.exerciseIndex, setIndex: last.setIndex, loadKg }]).catch(() => undefined);
   };
   return (
     <label className="last-load">
       Charge utilisée, série {last.setIndex + 1} · {plan.workout.exercises[last.exerciseIndex]?.name}
+      <input type="range" min={lo} max={hi} step={0.5} value={Math.min(hi, Math.max(lo, Number(val.replace(",", ".")) || base))} aria-label="Charge autour de la charge prévue" onChange={(e) => setVal(e.target.value)} onPointerUp={(e) => save(e.currentTarget.value)} onKeyUp={(e) => save(e.currentTarget.value)} />
+      <small>{lo} – {hi} kg{base ? `, prévu ${base} kg` : ""}</small>
       <span className="row">
-        <input type="number" inputMode="decimal" min={0} max={1000} step={0.5} value={val} onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /> kg
-        <button className="ghost small" onClick={save}>OK</button>
+        <input type="number" inputMode="decimal" min={0} max={1000} step={0.5} value={val} onChange={(e) => setVal(e.target.value)} onBlur={() => save()} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /> kg
+        <button className="ghost small" onClick={() => save()}>OK</button>
       </span>
     </label>
   );
