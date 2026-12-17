@@ -174,8 +174,9 @@ function reduce(s: SessionState, event: SessionEvent, now: number): SessionState
     }
     case "rep_corrected": {
       if (s.phase !== "set" || !Number.isInteger(event.total) || event.total < 0) return s;
+      // A correction may go past the planned reps: the set ends with exactly this count.
       const target = currentSet(s)?.reps ?? 0;
-      const reps = Math.min(event.total, target);
+      const reps = event.total;
       if (reps === s.reps) return s;
       return reps >= target ? endSet({ ...s, reps }, now, "target") : bump({ ...s, reps });
     }

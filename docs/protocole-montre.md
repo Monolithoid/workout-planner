@@ -78,7 +78,7 @@ POST /watch/events
 |---|---|---|
 | `set_started` | | The user starts the set (only accepted when ready) |
 | `rep` | `total` | Running total of the set. Never lowers the count |
-| `rep_corrected` | `total` | Sets the count exactly (can lower it) |
+| `rep_corrected` | `total` | Sets the count exactly: can lower it, or go past the planned reps (the set then ends with that count) |
 | `set_finished` | | Ends the set by hand; the rest starts |
 | `rest_skipped` | | Ends the rest; the next set waits for `set_started` |
 | `heart_rate` | `bpm` | Latest value (20 to 260) |
