@@ -11,6 +11,7 @@ export const EQUIPMENT_FORMAT = "workout-planner/equipment@1";
 
 const docSet = z.strictObject({
   reps: z.number().int().min(1).max(500),
+  durationSec: z.number().int().min(1).max(3600).optional(),
   restSec: z.number().int().min(0).max(1800),
   loadKg: z.number().min(0).max(1000).optional(),
   note: z.string().max(200).optional(),
@@ -170,7 +171,8 @@ const isSeparator = (l: string) => /^\|?[\s:|-]+\|?$/.test(l.trim()) && l.includ
 /** Header cell without its unit: `Charge (kg)` is the `charge` column. */
 const colKey = (c: string) => norm(c.replace(/\(.*?\)/g, ""));
 
-const COLUMNS: Record<string, "index" | "count" | "reps" | "load" | "rest" | "note"> = {
+const COLUMNS: Record<string, "index" | "count" | "reps" | "duration" | "load" | "rest" | "note"> = {
+  duree: "duration", duration: "duration", temps: "duration", time: "duration",
   serie: "index", set: "index", n: "index", "#": "index",
   series: "count", sets: "count", count: "count", nombre: "count",
   reps: "reps", rep: "reps", repetitions: "reps",
@@ -195,7 +197,7 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
   const doc: Record<string, unknown> = { format: WORKOUT_FORMAT };
   const exercises: { name: string; notes?: string; room?: string; sets: Record<string, unknown>[] }[] = [];
   let cur: (typeof exercises)[number] | null = null;
-  let cols: ("index" | "count" | "reps" | "load" | "rest" | "note" | null)[] | null = null;
+  let cols: ("index" | "count" | "reps" | "duration" | "load" | "rest" | "note" | null)[] | null = null;
 
   let i = 0;
   while (i < lines.length && !lines[i]!.trim()) i++;
@@ -220,8 +222,8 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
       if (!cols) {
         cols = rowCells(t).map((c) => COLUMNS[colKey(c)] ?? null);
         const bad = rowCells(t).filter((c) => !COLUMNS[colKey(c)]);
-        if (bad.length) issues.push({ path: at(i), message: `colonne inconnue : ${bad.join(", ")} (colonnes : Série, Séries, Reps, Charge, Repos, Note)` });
-        if (!cols.includes("reps") || !cols.includes("rest")) issues.push({ path: at(i), message: "le tableau doit avoir au moins les colonnes Reps et Repos" });
+        if (bad.length) issues.push({ path: at(i), message: `colonne inconnue : ${bad.join(", ")} (colonnes : Série, Séries, Reps, Durée, Charge, Repos, Note)` });
+        if ((!cols.includes("reps") && !cols.includes("duration")) || !cols.includes("rest")) issues.push({ path: at(i), message: "le tableau doit avoir au moins les colonnes Reps et Repos (ou Durée et Repos pour un exercice chronométré)" });
         continue;
       }
       if (isSeparator(t)) continue;
@@ -238,6 +240,13 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
           else issues.push({ path: at(i), message: `charge illisible : « ${cell} » (un nombre en kg, ou PDC / vide)` });
           return;
         }
+        if (kind === "duration") {
+          if (!cell || cell === "-") return;
+          const s = parseRest(cell);
+          if (s === null || s < 1) issues.push({ path: at(i), message: `durée illisible : « ${cell} » (ex. 30 s, 1 min, 1 min 30)` });
+          else set.durationSec = s;
+          return;
+        }
         if (kind === "rest") {
           const s = parseRest(cell);
           if (s === null) issues.push({ path: at(i), message: `repos illisible : « ${cell} » (ex. 90 s, 2 min, 1 min 30)` });
@@ -248,6 +257,7 @@ export function parseWorkoutMarkdown(text: string): ParseResult<WorkoutInput> {
         if (m) set[kind === "count" ? "count" : "reps"] = Number(m[1]);
         else issues.push({ path: at(i), message: `${kind === "count" ? "séries" : "reps"} : un nombre entier attendu, pas « ${cell} »` });
       });
+      if (set.durationSec !== undefined && set.reps === undefined) set.reps = 1;
       cur.sets.push(set);
       continue;
     }
@@ -292,6 +302,11 @@ export function workoutToMarkdown(name: string, w: WorkoutInput["workout"]): str
     out.push("", `## ${cell(ex.name)}`);
     if (ex.room) out.push(`Pièce: ${cell(ex.room)}`);
     if (ex.notes) out.push(`Notes: ${cell(ex.notes)}`);
+    if (ex.sets.some((s) => s.durationSec)) {
+      out.push("", "| Série | Reps | Durée | Charge (kg) | Repos | Note |", "|---|---|---|---|---|---|");
+      ex.sets.forEach((s, k) => out.push(`| ${k + 1} | ${s.reps} | ${s.durationSec ? fmtRest(s.durationSec) : ""} | ${s.loadKg ?? ""} | ${fmtRest(s.restSec)} | ${s.note ? cell(s.note) : ""} |`));
+      continue;
+    }
     out.push("", "| Série | Reps | Charge (kg) | Repos | Note |", "|---|---|---|---|---|");
     ex.sets.forEach((s, k) => out.push(`| ${k + 1} | ${s.reps} | ${s.loadKg ?? ""} | ${fmtRest(s.restSec)} | ${s.note ? cell(s.note) : ""} |`));
   }

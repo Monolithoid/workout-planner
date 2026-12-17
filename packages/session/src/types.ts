@@ -1,7 +1,12 @@
 /** Planned workout, as composed on the site. */
 export interface PlannedSet {
-  /** Target repetitions: the set ends automatically when reached. */
+  /** Target repetitions: the set ends automatically when reached. For a timed set, use 1. */
   reps: number;
+  /**
+   * Timed set (plank, battle rope...): length of the effort in seconds. The watch and the site count
+   * it down and signal the end, but the set only ends when the user confirms (no automatic end).
+   */
+  durationSec?: number;
   /** Rest after this set, in seconds. */
   restSec: number;
   /** Optional load in kg (total). Absent = bodyweight or not specified. */
@@ -69,6 +74,10 @@ export interface SessionState {
   restEndsAt: number | null;
   /** Remaining rest, only while paused during a rest. */
   restRemainingMs: number | null;
+  /** End of the effort of a timed set, while it runs and is not paused. */
+  effortEndsAt?: number | null;
+  /** Remaining effort, only while paused during a timed set. */
+  effortRemainingMs?: number | null;
   completed: CompletedSet[];
   heartRate: HeartRateStats;
   /** Epoch ms when the current set started (`set_started`); null outside a set. */
@@ -106,6 +115,9 @@ export interface SessionView {
   loadKg: number | null;
   note: string | null;
   restRemainingSec: number | null;
+  /** Timed set: planned length and what is left (0 = time is up, waiting for the user). */
+  targetDurationSec: number | null;
+  effortRemainingSec: number | null;
   nextUp: string | null;
   heartRate: number | null;
 }

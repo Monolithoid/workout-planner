@@ -108,7 +108,8 @@ Rules:
   "exerciseName":"Dips","exerciseNumber":1,"exerciseCount":2,
   "setNumber":1,"setCount":2,"targetReps":8,"reps":0,
   "loadKg":null,"note":null,
-  "restRemainingSec":94,"nextUp":"Dips · série 2/2","heartRate":128
+  "restRemainingSec":94,"targetDurationSec":null,"effortRemainingSec":null,
+  "nextUp":"Dips · série 2/2","heartRate":128
 }}
 ```
 
@@ -116,6 +117,10 @@ Rules:
 - `revision` increases on every change; ignore a state older than the one you hold.
 - `restRemainingSec` is computed by the server from an end time. The watch counts down
   locally from the moment it received the value and corrects itself on the next response.
+- Timed set (plank, battle rope): `targetDurationSec` is the planned length and `effortRemainingSec`
+  what is left, same rules as `restRemainingSec`. At 0 the watch vibrates and waits: the set only ends
+  when the user presses (`set_finished`). `rep` and `rep_corrected` are ignored for such a set, so the
+  watch does not run rep detection.
 - The server is authoritative: if the site corrected the reps or paused, the state says so.
 - Poll every 2 to 5 s while a session is running, and after every batch.
 

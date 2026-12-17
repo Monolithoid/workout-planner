@@ -24,9 +24,10 @@ function useWakeLock(on: boolean) {
 function summarize(ex: PlannedExercise): string {
   const first = ex.sets[0];
   if (!first) return "";
-  const same = ex.sets.every((x) => x.reps === first.reps && x.loadKg === first.loadKg);
+  const amount = (x: { reps: number; durationSec?: number }) => (x.durationSec ? fmtDuration(x.durationSec) : String(x.reps));
+  const same = ex.sets.every((x) => amount(x) === amount(first) && x.loadKg === first.loadKg);
   const load = (kg?: number) => (kg ? ` · ${kg} kg` : "");
-  return same ? `${ex.sets.length} × ${first.reps}${load(first.loadKg)}` : ex.sets.map((x) => `${x.reps}${load(x.loadKg)}`).join(" / ");
+  return same ? `${ex.sets.length} × ${amount(first)}${load(first.loadKg)}` : ex.sets.map((x) => `${amount(x)}${load(x.loadKg)}`).join(" / ");
 }
 
 /** Everything about the session: header, notes, every exercise with its instructions. */
@@ -136,8 +137,9 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
             {here?.notes && <button className="ghost cue" onClick={() => setSheet(true)}>{here.notes}</button>}
           </div>
           <div className="huge" aria-live="polite">
-            {v.phase === "rest" ? (rest === null ? "—" : fmtDuration(rest)) : v.reps}
-            {v.phase !== "rest" && <small>sur {v.targetReps}</small>}
+            {v.phase === "rest" || (v.phase === "set" && v.targetDurationSec !== null) ? (rest === null ? "—" : fmtDuration(rest)) : v.reps}
+            {v.phase === "set" && v.targetDurationSec !== null && <small>{rest === 0 ? "temps écoulé" : `sur ${fmtDuration(v.targetDurationSec)}`}</small>}
+            {v.phase !== "rest" && v.targetDurationSec === null && <small>sur {v.targetReps}</small>}
           </div>
           <div className="sub next">
             {v.nextUp ? `Ensuite : ${v.nextUp}` : ""}
@@ -149,9 +151,9 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
             {v.phase === "ready" && <button className="main" onClick={() => send({ type: "set_started" })}>Démarrer la série</button>}
             {v.phase === "set" && (
               <>
-                <button className="main" onClick={() => send({ type: "rep", total: v.reps + 1 })}>+ 1 rep</button>
-                <button onClick={() => send({ type: "rep_corrected", total: Math.max(0, v.reps - 1) })}>− 1</button>
-                <button onClick={() => send({ type: "set_finished" })}>Fin de série</button>
+                {v.targetDurationSec === null && <button className="main" onClick={() => send({ type: "rep", total: v.reps + 1 })}>+ 1 rep</button>}
+                {v.targetDurationSec === null && <button onClick={() => send({ type: "rep_corrected", total: Math.max(0, v.reps - 1) })}>− 1</button>}
+                <button className={v.targetDurationSec !== null ? "main" : undefined} onClick={() => send({ type: "set_finished" })}>Fin de série</button>
               </>
             )}
             {v.phase === "rest" && <button className="main" onClick={() => send({ type: "rest_skipped" })}>Passer le repos</button>}
