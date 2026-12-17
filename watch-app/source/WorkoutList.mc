@@ -43,6 +43,14 @@ class WorkoutListView extends WatchUi.View {
         return (rel % CARD_STEP < CARD_H && i < _items.size()) ? i : -1;
     }
 
+    // Card closest to the middle of the screen (START button), whatever the number of cards.
+    function middleCard() as Number {
+        var i = (offset + REF / 2 - LIST_TOP - CARD_H / 2 + CARD_STEP / 2) / CARD_STEP;
+        if (i < 0) { i = 0; }
+        if (i > _items.size() - 1) { i = _items.size() - 1; }
+        return i;
+    }
+
     function idOf(i as Number) {
         return _items[i]["id"];
     }
@@ -109,15 +117,18 @@ class WorkoutListView extends WatchUi.View {
     }
 }
 
-class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
+// Raw input delegate: on the real watch a touch press reached the behavior handlers as
+// "select" without coordinates, so every press chose the middle card.
+class WorkoutListDelegate extends WatchUi.InputDelegate {
     private var _view as WorkoutListView;
     private var _client as Client;
     private var _lastY = 0;
     private var _startY = 0;
+    private var _moved = false;  // the finger scrolled during this press: it is not a tap
     private var _done = false;   // a card was chosen: ignore the other touch events of the same press
 
     function initialize(view as WorkoutListView, client as Client) {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
         _view = view;
         _client = client;
     }
@@ -129,7 +140,11 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         var type = evt.getType();
         if (type == WatchUi.DRAG_TYPE_START) {
             _startY = y;
+            _moved = false;
         } else if (type == WatchUi.DRAG_TYPE_CONTINUE) {
+            var away = y - _startY;
+            if (away < 0) { away = -away; }
+            if (away >= System.getDeviceSettings().screenHeight / 30) { _moved = true; }
             _view.scrollBy((_lastY - y) * REF / System.getDeviceSettings().screenHeight);
         } else if (type == WatchUi.DRAG_TYPE_STOP) {
             var moved = y - _startY;
@@ -142,19 +157,23 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    // On the real watch a press without any movement may arrive only as a release or a hold
+    // (no tap, no drag): choose the card under the finger unless the press scrolled.
+    function onRelease(evt as WatchUi.ClickEvent) as Boolean {
+        if (!_moved) {
+            choose(_view.cardAt(evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight));
+        }
+        _moved = false;
+        return true;
+    }
+
+    function onHold(evt as WatchUi.ClickEvent) as Boolean {
+        choose(_view.cardAt(evt.getCoordinates()[1] * REF / System.getDeviceSettings().screenHeight));
+        return true;
+    }
+
     function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
         return true;  // handled by onDrag; do not let a swipe close the list
-    }
-
-    // UP / DOWN buttons: one card at a time.
-    function onNextPage() as Boolean {
-        _view.scrollBy(CARD_STEP);
-        return true;
-    }
-
-    function onPreviousPage() as Boolean {
-        _view.scrollBy(-CARD_STEP);
-        return true;
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
@@ -163,15 +182,21 @@ class WorkoutListDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // START button: the card in the middle of the screen.
-    function onSelect() as Boolean {
-        choose(_view.cardAt(REF / 2));
-        return true;
-    }
-
-    function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
-        _client.listClosed(null);
+    // Buttons: UP / DOWN scroll one card, START chooses the card closest to the middle, BACK closes.
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        var key = evt.getKey();
+        if (key == WatchUi.KEY_DOWN) {
+            _view.scrollBy(CARD_STEP);
+        } else if (key == WatchUi.KEY_UP) {
+            _view.scrollBy(-CARD_STEP);
+        } else if (key == WatchUi.KEY_ENTER) {
+            choose(_view.middleCard());
+        } else if (key == WatchUi.KEY_ESC) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            _client.listClosed(null);
+        } else {
+            return false;
+        }
         return true;
     }
 
