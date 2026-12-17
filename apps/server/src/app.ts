@@ -38,6 +38,9 @@ interface Socket {
 
 const inviteSchema = z.object({ email: z.string().email().max(200), role: z.enum(["admin", "user"]).optional() });
 const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9).optional(), repGap: z.number().int().min(3).max(30).optional(), repPeaks: z.number().int().min(1).max(2).optional() });
+const loadsSchema = z.object({
+  sets: z.array(z.object({ exerciseIndex: z.number().int().min(0), setIndex: z.number().int().min(0), loadKg: z.number().min(0).max(1000).nullable() })).min(1).max(200),
+});
 const userPatchSchema = z.object({ active: z.boolean().optional(), role: z.enum(["admin", "user"]).optional() });
 
 class Hub {
@@ -238,6 +241,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         service.deleteSession(uid(req), req.params.id);
         return reply.status(204).send();
       });
+      // Loads really used, typed on the site (the watch never asks for them).
+      api.put<{ Params: { id: string } }>("/sessions/:id/loads", async (req) => {
+        const rec = service.setCompletedLoads(uid(req), req.params.id, parse(loadsSchema, req.body).sets);
+        if (rec.status === "active") publish(rec);
+        return { id: rec.id };
+      });
       api.get("/sessions/history", async (req) => ({ sessions: service.history(uid(req)) }));
 
       api.post("/pairing-codes", { config: { rateLimit: opts.rateLimit === false ? false : { max: 10, timeWindow: "1 minute" } } }, async (req, reply) =>
@@ -255,6 +264,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       api.get("/devices", async (req) => ({ devices: service.listDevices(uid(req)) }));
       api.delete<{ Params: { id: string } }>("/devices/:id", async (req, reply) => {
         service.revokeDevice(uid(req), req.params.id);
+        return reply.status(204).send();
+      });
+
+      api.delete<{ Params: { id: string } }>("/devices/:id/record", async (req, reply) => {
+        service.deleteDevice(uid(req), req.params.id);
         return reply.status(204).send();
       });
 

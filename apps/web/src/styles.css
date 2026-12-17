@@ -117,3 +117,4 @@ button.danger-fill { background:var(--bad); color:#fff; }
 .sens { display: block; margin: 12px 0; }
 .sens input { display: block; width: 100%; max-width: 360px; margin: 6px 0; }
 .sens small { display: block; color: #666; }
+.loads input { width:5.5rem; }

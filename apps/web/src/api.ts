@@ -5,7 +5,7 @@ export interface WorkoutSummary { id: string; name: string; updatedAt: number }
 export type WorkoutBody = WorkoutInput["workout"];
 export interface Workout { id: string; name: string; workout: WorkoutBody }
 export interface HistoryItem {
-  id: string; workoutName: string; startedAt: number; endedAt: number | null;
+  id: string; workoutName: string; startedAt: number; endedAt: number | null; exercises: string[];
   completedSets: { exerciseIndex: number; setIndex: number; targetReps: number; reps: number; loadKg?: number }[];
   heartRateAvg: number | null; heartRateMax: number | null;
 }
@@ -71,6 +71,8 @@ export const api = {
   settings: () => call<Settings>("GET", "/api/settings"),
   saveSettings: (patch: Partial<Settings>) => call<Settings>("PUT", "/api/settings", patch),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),
+  setLoads: (id: string, sets: { exerciseIndex: number; setIndex: number; loadKg: number | null }[]) => call<{ id: string }>("PUT", `/api/sessions/${id}/loads`, { sets }),
+  forgetDevice: (id: string) => call<void>("DELETE", `/api/devices/${id}/record`),
   revoke: (id: string) => call<void>("DELETE", `/api/devices/${id}`),
 };
 

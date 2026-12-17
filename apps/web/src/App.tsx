@@ -119,10 +119,44 @@ function Workouts({ onStarted }: { onStarted: () => void }) {
   );
 }
 
+/** Loads really used, per completed set. Typed on the site; the watch never asks for them. */
+function LoadsEditor({ item, onSaved }: { item: HistoryItem; onSaved: () => void }) {
+  const key = (s: { exerciseIndex: number; setIndex: number }) => `${s.exerciseIndex}.${s.setIndex}`;
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(item.completedSets.map((s) => [key(s), s.loadKg === undefined ? "" : String(s.loadKg)])));
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    const sets = item.completedSets.map((s) => {
+      const n = Number(vals[key(s)]?.replace(",", "."));
+      return { exerciseIndex: s.exerciseIndex, setIndex: s.setIndex, loadKg: vals[key(s)] === "" || !Number.isFinite(n) ? null : Math.min(1000, Math.max(0, n)) };
+    });
+    void api.setLoads(item.id, sets).then(() => { setSaved(true); onSaved(); });
+  };
+  return (
+    <div className="loads">
+      <table>
+        <thead><tr><th>Exercice</th><th>Série</th><th>Reps</th><th>Charge (kg)</th></tr></thead>
+        <tbody>
+          {item.completedSets.map((s) => (
+            <tr key={key(s)}>
+              <td>{item.exercises[s.exerciseIndex]}</td>
+              <td>{s.setIndex + 1}</td>
+              <td>{s.reps}</td>
+              <td><input type="number" inputMode="decimal" min={0} max={1000} step={0.5} value={vals[key(s)] ?? ""} onChange={(e) => { setSaved(false); setVals({ ...vals, [key(s)]: e.target.value }); }} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button onClick={save}>Enregistrer les charges</button>
+      {saved && <span className="hint"> Enregistré.</span>}
+    </div>
+  );
+}
+
 function History() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<HrDetail | null>(null);
+  const [loadsFor, setLoadsFor] = useState<string | null>(null);
   const toggle = (id: string) => {
     if (open === id) return setOpen(null);
     setOpen(id);
@@ -153,6 +187,8 @@ function History() {
           >
             Supprimer
           </button>
+          <button className="ghost" onClick={() => setLoadsFor(loadsFor === h.id ? null : h.id)}>{loadsFor === h.id ? "Masquer charges" : "Charges"}</button>
+          {loadsFor === h.id && <LoadsEditor item={h} onSaved={load} />}
           {open === h.id && (detail?.id === h.id ? <HeartRateChart d={detail} /> : <p className="hint">Chargement…</p>)}
         </li>
       ))}
@@ -198,6 +234,18 @@ function Devices() {
             <span className="row">
               {d.revoked ? "révoqué" : d.lastSeenAt ? `vu ${new Date(d.lastSeenAt).toLocaleString("fr-FR")}` : "jamais vu"}
               {!d.revoked && <button className="ghost danger" onClick={() => void api.revoke(d.id).then(load)}>Révoquer</button>}
+              {d.revoked && (
+                <button
+                  className="ghost danger"
+                  onClick={() =>
+                    void confirmDialog(`Supprimer « ${d.name} » de la liste ?`, { okLabel: "Supprimer", danger: true }).then((yes) => {
+                      if (yes) void api.forgetDevice(d.id).then(load);
+                    })
+                  }
+                >
+                  Supprimer
+                </button>
+              )}
             </span>
           </li>
         ))}

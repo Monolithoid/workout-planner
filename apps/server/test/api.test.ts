@@ -55,6 +55,16 @@ describe("pairing", () => {
     expect((await watch.get("/watch/state")).status).toBe(401);
     expect((await ctx.watch("nope").get("/watch/state")).status).toBe(401);
   });
+  it("forgets a revoked device, never an active one", async () => {
+    ctx = await setup();
+    const { me } = await startWithWatch(ctx);
+    const id = (await me.get("/api/devices")).json.devices[0].id;
+    expect((await me.del(`/api/devices/${id}/record`)).status).toBe(404);
+    await me.del(`/api/devices/${id}`);
+    expect((await ctx.as("b@example.org").del(`/api/devices/${id}/record`)).status).toBe(404);
+    expect((await me.del(`/api/devices/${id}/record`)).status).toBe(204);
+    expect((await me.get("/api/devices")).json.devices).toHaveLength(0);
+  });
   it("stores only a hash of the token", async () => {
     ctx = await setup();
     const { token } = await startWithWatch(ctx);
@@ -204,6 +214,21 @@ describe("site controls", () => {
     expect((await me.del(`/api/sessions/${h[0].id}`)).status).toBe(204);
     expect((await me.get("/api/sessions/history")).json.sessions).toHaveLength(0);
     expect((await me.del(`/api/sessions/${h[0].id}`)).status).toBe(404);
+  });
+  it("lets the site set the loads really used, for the owner only", async () => {
+    ctx = await setup();
+    const { me, watch } = await startWithWatch(ctx);
+    await watch.post("/watch/events", { events: [ev("set_started"), ev("rep", { total: 2 }), ev("set_finished")] });
+    await me.post("/api/sessions/active/events", ev("workout_finished"));
+    const h = (await me.get("/api/sessions/history")).json.sessions[0];
+    const first = h.completedSets[0];
+    const body = { sets: [{ exerciseIndex: first.exerciseIndex, setIndex: first.setIndex, loadKg: 42.5 }] };
+    expect((await ctx.as("b@example.org").put(`/api/sessions/${h.id}/loads`, body)).status).toBe(404);
+    expect((await me.put(`/api/sessions/${h.id}/loads`, { sets: [{ ...body.sets[0], loadKg: -1 }] })).status).toBe(400);
+    expect((await me.put(`/api/sessions/${h.id}/loads`, body)).status).toBe(200);
+    expect((await me.get("/api/sessions/history")).json.sessions[0].completedSets[0].loadKg).toBe(42.5);
+    await me.put(`/api/sessions/${h.id}/loads`, { sets: [{ ...body.sets[0], loadKg: null }] });
+    expect((await me.get("/api/sessions/history")).json.sessions[0].completedSets[0].loadKg).toBeUndefined();
   });
   it("refuses to delete a running session", async () => {
     ctx = await setup();

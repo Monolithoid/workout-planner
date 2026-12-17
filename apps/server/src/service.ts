@@ -380,6 +380,21 @@ export class Service {
     });
   }
 
+  /** Sets the load really used on completed sets (site only). `null` clears it. */
+  setCompletedLoads(userId: string, id: string, loads: { exerciseIndex: number; setIndex: number; loadKg: number | null }[]): SessionRecord {
+    return tx(this.db, () => {
+      const rec = this.sessionById(id);
+      if (!rec || rec.userId !== userId) throw new HttpError(404, "session_not_found");
+      const completed = rec.state.completed.map((c) => {
+        const l = loads.find((x) => x.exerciseIndex === c.exerciseIndex && x.setIndex === c.setIndex);
+        if (!l) return c;
+        const { loadKg: _old, ...rest } = c;
+        return l.loadKg === null ? rest : { ...rest, loadKg: l.loadKg };
+      });
+      return this.save(rec, { ...rec.state, completed, revision: rec.state.revision + 1 });
+    });
+  }
+
   /** Heart rate over the session, with the exercises and sets to line it up. Times are seconds since the start. */
   heartRateDetail(userId: string, id: string) {
     const rec = this.sessionById(id);
@@ -414,6 +429,7 @@ export class Service {
         workoutName: rec.workoutName,
         startedAt: rec.startedAt,
         endedAt: rec.endedAt,
+        exercises: rec.state.workout.exercises.map((e) => e.name),
         completedSets: rec.state.completed,
         heartRateAvg: averageHeartRate(rec.state),
         heartRateMax: rec.state.heartRate.max,
@@ -470,6 +486,11 @@ export class Service {
       lastSeenAt: r.last_seen_at === null ? null : Number(r.last_seen_at),
       revoked: r.revoked_at !== null,
     }));
+  }
+  /** Forgets a revoked device for good. An active device must be revoked first. */
+  deleteDevice(userId: string, id: string) {
+    const res = this.db.prepare("DELETE FROM devices WHERE id = ? AND user_id = ? AND revoked_at IS NOT NULL").run(id, userId);
+    if (Number(res.changes) === 0) throw new HttpError(404, "device_not_found");
   }
   revokeDevice(userId: string, id: string) {
     const res = this.db.prepare("UPDATE devices SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL").run(this.now(), id, userId);
