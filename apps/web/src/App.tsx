@@ -63,6 +63,7 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
       </header>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <nav className={menu ? "drawer open" : "drawer"} aria-hidden={!menu}>
+        <div className="brand"><img src="/logo.png" alt="" width={40} height={40} /><strong>MonoLift</strong></div>
         {tabs.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? "tab on" : "tab"} onClick={() => go(id)} tabIndex={menu ? 0 : -1}>
             <Icon name={icon} size={24} />
