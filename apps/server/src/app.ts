@@ -13,6 +13,7 @@ import {
 import { z, type ZodTypeAny } from "zod";
 import { registerAuth, type AuthConfig } from "./auth.js";
 import { registerPublicFormat } from "./publicFormat.js";
+import { registerPublicPrivacy, type PrivacyOptions } from "./publicPrivacy.js";
 import type { DB } from "./db.js";
 import { HttpError, Service, type SessionRecord, type User } from "./service.js";
 
@@ -28,6 +29,8 @@ export interface AppOptions {
   /** Server-side timer that ends a rest and notifies screens. Off in tests. */
   timers?: boolean;
   rateLimit?: boolean;
+  /** Who is responsible for the data, shown on the public privacy page. */
+  privacy?: PrivacyOptions;
 }
 
 interface Socket {
@@ -133,6 +136,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const authenticateUser = authenticate;
 
   registerPublicFormat(app);
+  registerPublicPrivacy(app, opts.privacy);
   app.get("/healthz", async () => ({ ok: true }));
 
   // ---- site API (signed-in user) ----

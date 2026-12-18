@@ -1,5 +1,7 @@
+import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
+import { registerPublicPrivacy } from "../src/publicPrivacy.js";
 import { ev, setup, startWithWatch, tmpDbPath, workout, type Ctx } from "./helpers.js";
 
 let ctx: Ctx;
@@ -333,6 +335,27 @@ describe("public format pages", () => {
       expect(r.statusCode).toBe(200);
       expect(r.json().type).toBe("object");
     }
+  });
+});
+
+describe("public privacy page", () => {
+  it("is readable without signing in and shows the contact set by the operator", async () => {
+    const app = Fastify();
+    registerPublicPrivacy(app, { controller: "Example Org", contact: "privacy@example.com" });
+    const r = await app.inject({ method: "GET", url: "/privacy" });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers["content-type"]).toMatch(/text\/html/);
+    expect(r.body).toContain("Politique de confidentialité");
+    expect(r.body).toContain("Example Org");
+    expect(r.body).toContain("mailto:privacy@example.com");
+    expect(r.body).not.toMatch(/<script/);
+  });
+
+  it("is served by the app itself, without a contact when none is set", async () => {
+    const { app } = await setup();
+    const r = await app.inject({ method: "GET", url: "/privacy" });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).not.toContain("mailto:");
   });
 });
 
