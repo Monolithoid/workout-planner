@@ -418,7 +418,7 @@ class Client {
         message = "Appairage...";
         Communications.makeWebRequest(
             url("/watch/pair"),
-            { "code" => code, "name" => "Venu 3" },
+            { "code" => code, "name" => "Garmin " + System.getDeviceSettings().screenWidth.toString() + " px" },
             {
                 :method => Communications.HTTP_REQUEST_METHOD_POST,
                 :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
