@@ -50,6 +50,12 @@ const PATHS = {
       <path d="M9 13h6M9 17h6" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
   import: (
     <>
       <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
