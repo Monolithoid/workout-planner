@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
-import { registerPublicPrivacy } from "../src/publicPrivacy.js";
+import { pickLang, registerPublicPrivacy } from "../src/publicPrivacy.js";
 import { ev, setup, startWithWatch, tmpDbPath, workout, type Ctx } from "./helpers.js";
 
 let ctx: Ctx;
@@ -356,6 +356,30 @@ describe("public privacy page", () => {
     const r = await app.inject({ method: "GET", url: "/privacy" });
     expect(r.statusCode).toBe(200);
     expect(r.body).not.toContain("mailto:");
+  });
+});
+
+describe("privacy page language", () => {
+  it("follows ?lang, then Accept-Language, then French", () => {
+    expect(pickLang("en", "fr")).toBe("en");
+    expect(pickLang(undefined, "en-US,en;q=0.9,fr;q=0.8")).toBe("en");
+    expect(pickLang(undefined, "de,fr-CA;q=0.7,en;q=0.5")).toBe("fr");
+    expect(pickLang(undefined, "en;q=0.2,fr;q=0.9")).toBe("fr");
+    expect(pickLang(undefined, "de,es")).toBe("fr");
+    expect(pickLang("xx", undefined)).toBe("fr");
+  });
+
+  it("serves both languages with a switch and the right lang attribute", async () => {
+    const { app } = await setup();
+    const en = await app.inject({ method: "GET", url: "/privacy", headers: { "accept-language": "en-GB" } });
+    expect(en.body).toContain('<html lang="en">');
+    expect(en.body).toContain("Privacy policy");
+    expect(en.body).toContain('href="/privacy?lang=fr"');
+    expect(en.headers.vary).toMatch(/Accept-Language/i);
+    const fr = await app.inject({ method: "GET", url: "/privacy?lang=fr", headers: { "accept-language": "en-GB" } });
+    expect(fr.body).toContain('<html lang="fr">');
+    expect(fr.body).toContain("Politique de confidentialité");
+    expect(fr.body).toContain('href="/privacy?lang=en"');
   });
 });
 
