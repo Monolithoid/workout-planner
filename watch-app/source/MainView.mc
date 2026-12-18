@@ -52,7 +52,9 @@ class MainView extends WatchUi.View {
         if (s["paused"]) {
             hint = "PAUSE. Appui : reprendre";
         }
-        text(dc, cx, h / 2, phase.equals("finished") ? Graphics.FONT_LARGE : Graphics.FONT_NUMBER_HOT, big, Graphics.COLOR_WHITE);
+        // Same orange as the rest timer on the site (--warn).
+        var bigColor = phase.equals("rest") ? 0xF0A64B : Graphics.COLOR_WHITE;
+        text(dc, cx, h / 2, phase.equals("finished") ? Graphics.FONT_LARGE : Graphics.FONT_NUMBER_HOT, big, bigColor);
 
         text(dc, cx, h * 72 / 100, Graphics.FONT_XTINY, hint, Graphics.COLOR_GREEN);
 
