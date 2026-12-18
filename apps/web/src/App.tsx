@@ -74,6 +74,10 @@ function Shell({ me, onMe, onLogout }: { me: Me; onMe: (m: Me) => void; onLogout
           <Icon name="format" size={24} />
           Format d'import
         </a>
+        <a className="tab strong" href="/privacy" target="_blank" rel="noreferrer" tabIndex={menu ? 0 : -1}>
+          <Icon name="lock" size={24} />
+          Confidentialité
+        </a>
         <div className="account">
           <span className="who">
             <Avatar picture={me.picture} label={me.nickname ?? me.name ?? me.email} />
