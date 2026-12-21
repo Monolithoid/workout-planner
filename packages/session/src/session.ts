@@ -4,6 +4,7 @@ import type {
   SessionEvent,
   SessionState,
   SessionView,
+  UpcomingSet,
   Workout,
 } from "./types.js";
 
@@ -219,6 +220,25 @@ function nextIndex(s: SessionState): { exerciseIndex: number; setIndex: number }
   return null;
 }
 
+function upcoming(s: SessionState): UpcomingSet | null {
+  if (s.phase === "finished") return null;
+  const idx = nextIndex(s);
+  const ex = idx === null ? undefined : s.workout.exercises[idx.exerciseIndex];
+  const set = idx === null ? undefined : ex?.sets[idx.setIndex];
+  if (!idx || !ex || !set) return null;
+  return {
+    exerciseName: ex.name,
+    exerciseNumber: idx.exerciseIndex + 1,
+    setNumber: idx.setIndex + 1,
+    setCount: ex.sets.length,
+    reps: set.reps,
+    durationSec: set.durationSec ?? null,
+    loadKg: set.loadKg ?? null,
+    note: set.note ?? null,
+    cue: idx.exerciseIndex === s.exerciseIndex ? null : (ex.notes ?? null),
+  };
+}
+
 /** Client-facing view at time `now`. The countdown is computed from the end time. */
 export function view(state: SessionState, now: number): SessionView {
   const s = tick(state, now);
@@ -252,6 +272,9 @@ export function view(state: SessionState, now: number): SessionView {
     targetDurationSec: finished ? null : (set?.durationSec ?? null),
     effortRemainingSec,
     nextUp: describeNext(s),
+    cue: finished ? null : (ex?.notes ?? null),
+    restSec: finished ? null : (set?.restSec ?? null),
+    next: upcoming(s),
     heartRate: s.heartRate.last,
   };
 }

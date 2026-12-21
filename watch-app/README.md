@@ -39,7 +39,8 @@ monkeydo bin/workout.prg venu3
 3. With no session running, the watch lists your workouts as cards (drag or UP / DOWN to scroll): tap one, or press START for the middle one, to start it. (A workout
    started on the site shows up on the watch by itself.)
 4. During the workout: START or tap = main action (start the set, +1 rep, skip rest, resume
-   after a pause). Menu (long press) opens the actions: finish the set, pause / resume,
+   after a pause). Swipe up shows everything about the current exercise (during a rest, the set to prepare): swipe up
+   again for more, swipe down to return. Menu (long press) opens the actions: finish the set, pause / resume,
    reps -1 / +1 (corrects the count), end the workout. The site shows the same state.
 
 ## Install on the watch (sideload)

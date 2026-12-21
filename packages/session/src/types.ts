@@ -100,6 +100,19 @@ export type SessionEvent =
   | { type: "resume" }
   | { type: "workout_finished" };
 
+export interface UpcomingSet {
+  exerciseName: string;
+  exerciseNumber: number;
+  setNumber: number;
+  setCount: number;
+  reps: number;
+  durationSec: number | null;
+  loadKg: number | null;
+  note: string | null;
+  /** Cues of that exercise, only when it differs from the current one (keeps the watch response short). */
+  cue: string | null;
+}
+
 /** What clients display. No absolute timestamp, only durations. */
 export interface SessionView {
   phase: Phase;
@@ -119,5 +132,11 @@ export interface SessionView {
   targetDurationSec: number | null;
   effortRemainingSec: number | null;
   nextUp: string | null;
+  /** Technique cues of the current exercise. */
+  cue: string | null;
+  /** Rest planned after the current set. */
+  restSec: number | null;
+  /** The set that follows the current one (during a rest: the one to prepare). Null on the last set. */
+  next: UpcomingSet | null;
   heartRate: number | null;
 }
