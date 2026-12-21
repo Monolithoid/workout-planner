@@ -37,6 +37,16 @@ describe("set flow", () => {
     expect(view(s, T0 + 5000).nextUp).toBe("Dips · série 2/2");
   });
 
+  it("describes the set to prepare during a rest, even in the next exercise", () => {
+    let s = run(createSession(workout), [{ type: "set_started" }, T0], [{ type: "set_finished" }, T0]);
+    expect(view(s, T0).next).toMatchObject({ exerciseNumber: 1, setNumber: 2, reps: 2, loadKg: 10, note: null });
+    s = run(s, [{ type: "rest_skipped" }, T0], [{ type: "set_started" }, T0], [{ type: "set_finished" }, T0]);
+    expect(view(s, T0).next).toMatchObject({ exerciseName: "Pull-over", exerciseNumber: 2, setNumber: 1, note: "20 crunchs" });
+    s = run(s, [{ type: "rest_skipped" }, T0]);
+    expect(view(s, T0).next).toBeNull();
+    expect(view(s, T0).restSec).toBe(90);
+  });
+
   it("moves to the next set at the end of the rest and waits for the start", () => {
     let s = run(createSession(workout), [{ type: "set_started" }, T0], [{ type: "rep", total: 3 }, T0]);
     s = tick(s, T0 + 119_999);

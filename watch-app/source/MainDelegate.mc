@@ -22,4 +22,13 @@ class MainDelegate extends WatchUi.BehaviorDelegate {
         WatchUi.requestUpdate();
         return true;
     }
+
+    // Swipe up: everything about the current exercise.
+    function onNextPage() as Boolean {
+        if (_client.state != null && !_client.state["phase"].equals("finished")) {
+            var view = new InfoView(_client);
+            WatchUi.pushView(view, new InfoDelegate(view), WatchUi.SLIDE_UP);
+        }
+        return true;
+    }
 }

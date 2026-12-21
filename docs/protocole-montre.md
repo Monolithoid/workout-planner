@@ -109,11 +109,18 @@ Rules:
   "setNumber":1,"setCount":2,"targetReps":8,"reps":0,
   "loadKg":null,"note":null,
   "restRemainingSec":94,"targetDurationSec":null,"effortRemainingSec":null,
-  "nextUp":"Dips · série 2/2","heartRate":128
+  "nextUp":"Dips · série 2/2","cue":"Elbows in","restSec":120,
+  "next":{"exerciseName":"Dips","exerciseNumber":1,"setNumber":2,"setCount":2,"reps":8,
+          "durationSec":null,"loadKg":10,"note":"5 kg per side","cue":null},
+  "heartRate":128
 }}
 ```
 
 - `phase`: `ready` (waiting for the user to start the next set), `set`, `rest`, `finished`.
+- `note` and `loadKg` belong to the set in `setNumber`: during a rest, that is the set just done. `next` is
+  the set that follows it (during a rest: the one to prepare), `null` on the last set of the workout.
+- `cue`: technique notes of the current exercise (`null` if none). `next.cue` is only filled when `next` is
+  in another exercise. `restSec`: rest planned after the current set.
 - `revision` increases on every change; ignore a state older than the one you hold.
 - `restRemainingSec` is computed by the server from an end time. The watch counts down
   locally from the moment it received the value and corrects itself on the next response.
