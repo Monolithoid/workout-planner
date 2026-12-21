@@ -43,6 +43,8 @@ main.wide { max-width:none; padding:.5rem .8rem; }
 .live > * { min-width:0; }
 .live-top { display:flex; justify-content:space-between; align-items:center; gap:.5rem; color:var(--mute); font-size:1.1rem; }
 .phase-set .phase { color:var(--acc); } .phase-rest .phase { color:var(--warn); }
+.live-top { flex-wrap:wrap; } .live-top > * { white-space:nowrap; }
+.live .total { font-variant-numeric:tabular-nums; }
 .live .hr { color:var(--bad); font-size:1.6rem; font-weight:700; }
 .live-body { flex:1; display:flex; flex-direction:column; gap:.6rem; min-width:0; }
 .live-body > * { min-width:0; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { HeartRateChart } from "./HeartRateChart";
-import { ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
+import { fmtDuration, ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
 import { TextEditor } from "./TextEditor";
@@ -204,7 +204,7 @@ function History() {
         <li key={h.id}>
           <label className="pick"><input type="checkbox" checked={picked.has(h.id)} onChange={() => pick(h.id)} aria-label={`Sélectionner ${h.workoutName}`} /> <strong>{h.workoutName}</strong></label>
           <span>
-            {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
+            {h.endedAt ? new Date(h.endedAt).toLocaleString("fr-FR") : ""} · {h.endedAt ? `durée ${fmtDuration(Math.round((h.endedAt - h.startedAt) / 1000))} · ` : ""}{h.completedSets.length} {h.completedSets.length > 1 ? "séries" : "série"} · {h.completedSets.reduce((n, s) => n + s.reps, 0)} reps
             {h.heartRateAvg ? ` · ♥ moy. ${h.heartRateAvg}, max ${h.heartRateMax}` : ""}
           </span>
           {h.heartRateAvg ? <IconButton icon="pulse" label={open === h.id ? "Masquer la courbe" : "Courbe"} onClick={() => toggle(h.id)} /> : null}

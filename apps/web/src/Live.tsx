@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PlannedExercise, UpcomingSet } from "@workout/session";
 import { api, fmtDuration } from "./api";
 import { confirmDialog } from "./Dialog";
-import { useCountdown, type Live, type Plan } from "./live";
+import { useCountdown, useElapsed, type Live, type Plan } from "./live";
 
 /** Keep the screen on while a session is shown (phone propped up, TV). */
 function useWakeLock(on: boolean) {
@@ -148,6 +148,7 @@ function Prepare({ set, change, room }: { set: UpcomingSet; change: boolean; roo
 export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void }) {
   const v = live.view;
   const rest = useCountdown(v);
+  const total = useElapsed(live);
   const [sheet, setSheet] = useState(false);
   /** The set whose load is being typed ("exercise.set"): the field stays closed otherwise. */
   const [editing, setEditing] = useState("");
@@ -158,7 +159,7 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
   const here = exs[v.exerciseNumber - 1];
   const last = live.plan?.done[live.plan.done.length - 1];
   const lastKey = last ? `${last.exerciseIndex}.${last.setIndex}` : "";
-  const label = { ready: "Prêt", set: "Série en cours", rest: "Repos", finished: "Terminée" }[v.phase];
+  const label = { ready: "Prêt", set: "Série", rest: "Repos", finished: "Terminée" }[v.phase];
   // Rest: the following set. Ready: the server has already moved on, so the current one.
   const target: UpcomingSet | null =
     v.phase === "rest"
@@ -172,14 +173,16 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
   return (
     <div className={`live phase-${v.phase}`}>
       <div className="live-top">
-        <span className="phase">{label}{v.paused ? " · pause" : ""}</span>
+        <span className="phase">{v.paused ? "Pause" : label}</span>
         {live.plan && v.phase !== "finished" && <button className="ghost small" onClick={() => setSheet(true)}>ℹ Séance</button>}
+        {v.phase !== "finished" && total !== null && <span className="total" aria-label="Temps total de la séance">⏱ {fmtDuration(total)}</span>}
         <span className="hr">{v.heartRate ? `♥ ${v.heartRate}` : ""}</span>
         <span>{live.connected ? "●" : "○ reconnexion…"}</span>
       </div>
       {v.phase === "finished" ? (
         <>
           <h1 className="exercise">Bravo, séance terminée</h1>
+          {total !== null && <div className="sub">Durée totale : <strong>{fmtDuration(total)}</strong></div>}
           {live.plan && <LastLoad plan={live.plan} sessionId={live.sessionId} />}
           <div className="controls"><button onClick={onClose}>Retour</button></div>
         </>
