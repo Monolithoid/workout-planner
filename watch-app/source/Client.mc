@@ -33,6 +33,11 @@ class Client {
     private var _pendingStart = null;    // workout chosen while a request was still running
     private var _confirming = false;     // end-of-set confirmation on screen
     private var _buzzed = false;         // the end of this rest or timed set already vibrated
+    private var _recorder = new Recorder();  // detection debug mode
+    private var _debugSid = null;        // session id while the debug mode is on, else null
+    private var _recordedSet = null;     // "session/exercise/set" of the last recording
+    private var _recordings = 0;
+    private var _failures = 0;           // failed uploads of the oldest piece
 
     function start() {
         _token = Application.Storage.getValue("token");
@@ -42,6 +47,7 @@ class Client {
         _timer = new Timer.Timer();
         _timer.start(method(:onTick), 1000, true);
         _detector = new Detector(method(:onDetectedRep));
+        _detector.recorder = _recorder;
         poll();
     }
 
@@ -75,6 +81,8 @@ class Client {
         buzzWhenTimeIsUp();
         if (_ticks % 3 == 0) {
             poll();
+        } else {
+            sendPiece();  // debug mode: uploads go between the state requests, after the events
         }
         if (_ticks % 5 == 0) {
             sendHeartRate();
@@ -229,6 +237,7 @@ class Client {
     function confirmSet(count as Number) as Void {
         _confirming = false;
         localReps = count;
+        _recorder.finish(count, _detector.error);
         push("rep_corrected", count, null);
         if (count < state["targetReps"]) {
             push("set_finished", null, null);
@@ -242,6 +251,52 @@ class Client {
         if (state != null && state["phase"].equals("set")) {
             _detector.start();
         }
+    }
+
+    // ---- detection debug mode ----
+
+    // Records each set with reps to count, from its start until it is validated or left.
+    private function record(s as Dictionary) as Void {
+        var running = s["phase"].equals("set") && s["targetDurationSec"] == null;
+        var key = running && _debugSid != null ? _debugSid + "/" + s["exerciseNumber"] + "/" + s["setNumber"] : null;
+        if (_recorder.recording() && !_confirming && (key == null || !key.equals(_recordedSet))) {
+            _recorder.finish(null, _detector.error);  // ended from the site, or left
+        }
+        if (key != null && !_confirming && !key.equals(_recordedSet)) {
+            _recordedSet = key;
+            _recordings += 1;
+            _recorder.begin(_idPrefix + "-s" + _recordings, _debugSid, s["exerciseNumber"], s["setNumber"],
+                { "sens" => _detector.sensitivity, "gap" => _detector.gapDs, "pk" => _detector.peaksPerRep, "rate" => SAMPLE_RATE });
+        }
+    }
+
+    function waitingPieces() as Number {
+        return _recorder.pieces.size();
+    }
+
+    private function sendPiece() as Void {
+        if (_busy || _token == null || _queue.size() > 0 || _recorder.pieces.size() == 0) {
+            return;
+        }
+        _busy = true;
+        call("/watch/debug", _recorder.pieces[0], method(:onPiece));
+    }
+
+    function onPiece(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        _busy = false;
+        if (code == 403) {
+            _recorder.clear();  // the debug mode was turned off
+            _debugSid = null;
+        } else if (_recorder.pieces.size() > 0) {
+            _failures = (code == 200) ? 0 : _failures + 1;
+            // Sent, refused as invalid, or failing again and again: move on.
+            if (code == 200 || code == 400 || _failures >= 5) {
+                _recorder.pieces = _recorder.pieces.slice(1, null);
+                _failures = 0;
+            }
+        }
+        send();
+        tryStart();
     }
 
     // Menu (long press): pause, finish the set, correct the reps, end the workout.
@@ -361,8 +416,8 @@ class Client {
                 }
             }
             _queue = rest;
-            apply(data["s"]);
             setSensitivity(data);
+            apply(data["s"]);
             message = null;
         } else if (code == 400) {
             _queue = [];  // malformed batch: drop it
@@ -392,8 +447,8 @@ class Client {
     function onState(code as Number, data as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
         _busy = false;
         if (code == 200 && data instanceof Dictionary) {
-            apply(data["s"]);
             setSensitivity(data);
+            apply(data["s"]);
             message = null;
         } else {
             failed(code);
@@ -461,6 +516,7 @@ class Client {
         } else if (code == 409) {
             state = null;
             _queue = [];
+            _recorder.finish(null, _detector.error);
             message = "Appui : choisir une seance";
         } else if (code < 0) {
             message = "Hors ligne (" + code + ")";
@@ -471,6 +527,7 @@ class Client {
 
     // Detection sensitivity chosen on the site (1 to 9), sent with every response.
     private function setSensitivity(data) as Void {
+        _debugSid = data["dbg"];
         var v = data["sens"];
         if (v instanceof Number) {
             _detector.sensitivity = v;
@@ -494,6 +551,7 @@ class Client {
             return;
         }
         state = s;
+        record(s);
         // Past the target the count only lives on the watch: do not overwrite it with the server's.
         var past = s["phase"].equals("set") && localReps >= s["targetReps"];
         if (_queue.size() == 0 && !_confirming && !past) {

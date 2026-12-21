@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { HeartRateChart } from "./HeartRateChart";
-import { ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
+import { type DebugSet, ApiError, api, type Device, type HistoryItem, type HrDetail, type Me, type Workout, type WorkoutSummary } from "./api";
 import { Admin } from "./Admin";
 import { Avatar } from "./Avatar";
 import { TextEditor } from "./TextEditor";
@@ -245,12 +245,55 @@ function Settings({ me, onMe, onDeleted }: { me: Me; onMe: (m: Me) => void; onDe
         </span>
         <small>Affiché dans le menu à la place de ton nom Google. Vide : ton nom Google.{saved && " Enregistré."}</small>
       </label>
+      {me.role === "admin" && <DetectionDebug />}
       <h3>Supprimer mon compte</h3>
       <p className="hint">Efface définitivement tes séances, ton historique, tes maisons, tes montres et ton accès. Pour revenir, il faudra être réinvité.</p>
       {error && <p className="error">{error}</p>}
       <button className="ghost danger" onClick={() => void confirmDialog("Supprimer définitivement ton compte et toutes tes données ?", { okLabel: "Supprimer mon compte", danger: true }).then((yes) => {
         if (yes) api.deleteAccount().then(onDeleted).catch((e: unknown) => setError(e instanceof ApiError && e.code === "last_admin" ? "Tu es le dernier administrateur actif : nomme-en un autre d'abord." : "Suppression impossible."));
       })}>Supprimer mon compte</button>
+    </>
+  );
+}
+
+/** Admins only: record what the watch's accelerometer reads during each set, to tune the rep detection. */
+function DetectionDebug() {
+  const [on, setOn] = useState(false);
+  const [sets, setSets] = useState<DebugSet[]>([]);
+  const load = useCallback(() => void api.debugSets().then(setSets), []);
+  useEffect(load, [load]);
+  useEffect(() => void api.settings().then((r) => setOn(r.detectDebug)), []);
+  return (
+    <>
+      <h3>Débogage de la détection</h3>
+      <label className="pick">
+        <input type="checkbox" checked={on} onChange={(e) => { const v = e.target.checked; setOn(v); void api.saveSettings({ detectDebug: v }).catch(() => setOn(!v)); }} />
+        Enregistrer les mesures de la montre
+      </label>
+      <p className="hint">La montre envoie les mesures de son accéléromètre pendant chaque série : sa batterie baisse beaucoup plus vite. Valide le nombre de reps à la fin de chaque série, sur la montre, pour garder l'erreur de détection.</p>
+      <div className="row">
+        <strong>{sets.length} série{sets.length > 1 ? "s" : ""} enregistrée{sets.length > 1 ? "s" : ""}</strong>
+        <button className="ghost small" onClick={load}>Actualiser</button>
+      </div>
+      {sets.length > 0 && (
+        <>
+          <ul className="cards">
+            {[...sets].reverse().map((x) => {
+              const real = x.confirmed ?? x.recorded;
+              return (
+                <li key={x.key}>
+                  <span><strong>{x.exerciseName ?? "Séance supprimée"}</strong>, série {x.setNumber}<br /><small>{new Date(x.receivedAt).toLocaleString("fr-FR")}{x.complete ? "" : " · incomplet"}</small></span>
+                  <span>détecté {x.detected}{real === null ? "" : ` · validé ${real} · écart ${x.detected - real > 0 ? "+" : ""}${x.detected - real}`}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="row">
+            <a className="button" href="/api/debug/detection/export" download>Télécharger (JSON)</a>
+            <button className="ghost danger" onClick={() => void confirmDialog("Effacer toutes les mesures enregistrées ?", { okLabel: "Effacer", danger: true }).then((yes) => yes && api.clearDebug().then(load))}>Effacer</button>
+          </div>
+        </>
+      )}
     </>
   );
 }

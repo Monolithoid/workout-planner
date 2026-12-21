@@ -89,6 +89,15 @@ CREATE TABLE IF NOT EXISTS events (
   received_at INTEGER NOT NULL,
   PRIMARY KEY (session_id, event_id)
 );
+-- Detection debug mode (admins): accelerometer uploads of the watch, one row per piece of a set.
+CREATE TABLE IF NOT EXISTS detection_chunks (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  set_key TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  received_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, set_key, idx)
+);
 `;
 
 export function openDb(path: string): DB {
@@ -105,6 +114,7 @@ export function openDb(path: string): DB {
   if (!cols.includes("rep_peaks")) db.exec("ALTER TABLE users ADD COLUMN rep_peaks INTEGER NOT NULL DEFAULT 2");
   if (!cols.includes("rep_gap_ds")) db.exec("ALTER TABLE users ADD COLUMN rep_gap_ds INTEGER NOT NULL DEFAULT 12");
   if (!cols.includes("rep_sensitivity")) db.exec("ALTER TABLE users ADD COLUMN rep_sensitivity INTEGER NOT NULL DEFAULT 5");
+  if (!cols.includes("detect_debug")) db.exec("ALTER TABLE users ADD COLUMN detect_debug INTEGER NOT NULL DEFAULT 0");
   return db;
 }
 

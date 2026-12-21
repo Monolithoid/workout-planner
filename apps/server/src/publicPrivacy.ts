@@ -59,7 +59,8 @@ Tes données ne servent à rien d'autre : pas de publicité, pas de profilage, p
 <tr><td>Le nom de ta montre appairée et sa dernière activité</td><td>Relier la montre à ton compte et pouvoir la révoquer</td><td>Exécution du service demandé</td></tr>
 <tr><td>Cookies techniques (voir plus bas)</td><td>Rester connecté</td><td>Strictement nécessaires au service</td></tr>
 </table>
-<p>Le comptage des répétitions utilise l'accéléromètre de la montre. Les mesures brutes restent sur la montre : seul le nombre de répétitions est envoyé.</p>
+<p>Le comptage des répétitions utilise l'accéléromètre de la montre. En temps normal, les mesures brutes restent sur la montre : seul le nombre de répétitions est envoyé.
+Si un administrateur active le mode débogage sur son propre compte, sa montre envoie aussi ces mesures de mouvement au serveur pour régler le comptage ; il peut les télécharger et les effacer depuis les Réglages.</p>
 
 <h2>Cookies</h2>
 <p>Deux cookies techniques, nécessaires au fonctionnement, donc sans bandeau de consentement : un cookie de session (30 jours, supprimé quand tu te déconnectes)
@@ -118,7 +119,8 @@ Your data is used for nothing else: no advertising, no profiling, no resale, no 
 <tr><td>The name of your paired watch and its last activity</td><td>Link the watch to your account and let you revoke it</td><td>Providing the service you asked for</td></tr>
 <tr><td>Technical cookies (see below)</td><td>Keep you signed in</td><td>Strictly necessary for the service</td></tr>
 </table>
-<p>Rep counting uses the watch's accelerometer. The raw measurements stay on the watch: only the number of reps is sent.</p>
+<p>Rep counting uses the watch's accelerometer. Normally the raw measurements stay on the watch: only the number of reps is sent.
+If an administrator turns on the debug mode for their own account, their watch also sends these motion measurements to the server to tune the counting; they can download and erase them from the settings page.</p>
 
 <h2>Cookies</h2>
 <p>Two technical cookies, needed for the site to work, so no consent banner: a session cookie (30 days, removed when you sign out)

@@ -67,6 +67,27 @@ export const siteEventSchema = z.discriminatedUnion("type", [
 ]);
 export type SiteEvent = z.infer<typeof siteEventSchema>;
 
+/** Detection debug mode only: a few seconds of raw accelerometer samples of one set. */
+const count = z.number().int().min(0).max(1_000_000);
+export const debugChunkSchema = z.object({
+  /** Chosen by the watch, one per set; `i` numbers its pieces, so a resend changes nothing. */
+  set: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  i: z.number().int().min(0).max(2000),
+  sid: z.string().min(1).max(64),
+  e: z.number().int().min(1).max(40),
+  s: z.number().int().min(1).max(30),
+  /** Index, within the set, of the first sample of this piece. */
+  at: count,
+  /** x, y, z, x, y, z… in milli-g. */
+  d: z.array(z.number().int().min(-32768).max(32767)).max(900),
+  /** Sample indexes at which the detector counted a rep. */
+  r: z.array(count).max(100),
+  cfg: z.object({ sens: z.number().int(), gap: z.number().int(), pk: z.number().int(), rate: z.number().int().min(1).max(200) }),
+  /** Last piece of the set. `confirmed` is null when the set was not validated on the watch. */
+  end: z.object({ detected: count, confirmed: count.nullish(), dropped: count, error: z.string().max(200).nullish() }).optional(),
+});
+export type DebugChunk = z.infer<typeof debugChunkSchema>;
+
 export const pairRequestSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/),
   name: z.string().min(1).max(40).optional(),
