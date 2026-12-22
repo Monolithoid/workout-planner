@@ -1,7 +1,7 @@
 import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
-import {
+import { debugChunkSchema,
   homeInputSchema,
   memberInputSchema,
   pairRequestSchema,
@@ -40,7 +40,7 @@ interface Socket {
 }
 
 const inviteSchema = z.object({ email: z.string().email().max(200), role: z.enum(["admin", "user"]).optional() });
-const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9).optional(), repGap: z.number().int().min(3).max(30).optional(), repPeaks: z.number().int().min(1).max(2).optional() });
+const settingsSchema = z.object({ repSensitivity: z.number().int().min(1).max(9).optional(), repGap: z.number().int().min(3).max(30).optional(), repPeaks: z.number().int().min(1).max(2).optional(), detectDebug: z.boolean().optional() });
 const loadsSchema = z.object({
   sets: z.array(z.object({ exerciseIndex: z.number().int().min(0), setIndex: z.number().int().min(0), loadKg: z.number().min(0).max(1000).nullable() })).min(1).max(200),
 });
@@ -274,14 +274,25 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       api.post("/pairing-codes", { config: { rateLimit: opts.rateLimit === false ? false : { max: 10, timeWindow: "1 minute" } } }, async (req, reply) =>
         reply.status(201).send(service.createPairingCode(uid(req))),
       );
-      const settings = (userId: string) => ({ repSensitivity: service.getRepSensitivity(userId), repGap: service.getRepGap(userId), repPeaks: service.getRepPeaks(userId) });
+      const settings = (userId: string) => ({ repSensitivity: service.getRepSensitivity(userId), repGap: service.getRepGap(userId), repPeaks: service.getRepPeaks(userId), detectDebug: service.getDetectDebug(userId) });
       api.get("/settings", async (req) => settings(uid(req)));
       api.put("/settings", async (req) => {
         const b = parse(settingsSchema, req.body);
+        if (b.detectDebug !== undefined) service.setDetectDebug(uid(req), b.detectDebug);
         if (b.repSensitivity !== undefined) service.setRepSensitivity(uid(req), b.repSensitivity);
         if (b.repGap !== undefined) service.setRepGap(uid(req), b.repGap);
         if (b.repPeaks !== undefined) service.setRepPeaks(uid(req), b.repPeaks);
         return settings(uid(req));
+      });
+      // Detection debug mode: an admin reads, downloads and erases their own recordings.
+      api.get("/debug/detection", async (req) => ({ sets: service.debugSets(admin(req).id).map(({ samples, detections: _d, heartRate: _h, ...set }) => ({ ...set, sampleCount: samples.length })) }));
+      api.get("/debug/detection/export", async (req, reply) => {
+        const sets = service.debugSets(admin(req).id);
+        return reply.header("content-disposition", 'attachment; filename="detection-debug.json"').send({ exportedAt: new Date(now()).toISOString(), unit: "milli-g", sets });
+      });
+      api.delete("/debug/detection", async (req, reply) => {
+        service.clearDebug(admin(req).id);
+        return reply.status(204).send();
       });
       api.get("/devices", async (req) => ({ devices: service.listDevices(uid(req)) }));
       api.delete<{ Params: { id: string } }>("/devices/:id", async (req, reply) => {
@@ -319,7 +330,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       );
 
       // Detection settings chosen on the site, sent with every state ("sens" 1-9, "gap" tenths of a second, "pk" peaks per rep, 1 or 2).
-      const watchSettings = (userId: string) => ({ sens: service.getRepSensitivity(userId), gap: service.getRepGap(userId), pk: service.getRepPeaks(userId) });
+      // In detection debug mode, "dbg" is the session id: the watch then uploads its sensor samples.
+      const watchSettings = (userId: string, sessionId: string) => ({
+        sens: service.getRepSensitivity(userId),
+        gap: service.getRepGap(userId),
+        pk: service.getRepPeaks(userId),
+        ...(service.getDetectDebug(userId) ? { dbg: sessionId } : {}),
+      });
 
       const device = (req: FastifyRequest) => {
         const h = req.headers.authorization;
@@ -358,13 +375,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         const { workoutId } = parse(startSessionSchema, req.body);
         const rec = service.startSession(d.userId, workoutId);
         publish(rec);
-        return { rev: rec.state.revision, s: service.view(rec), ...watchSettings(d.userId) };
+        return { rev: rec.state.revision, s: service.view(rec), ...watchSettings(d.userId, rec.id) };
       });
       watch.get("/state", async (req) => {
         const d = device(req);
         const rec = current(d.userId);
         if (!rec) throw new HttpError(409, "no_active_session");
-        return { rev: rec.state.revision, s: service.view(rec), ...watchSettings(d.userId) };
+        return { rev: rec.state.revision, s: service.view(rec), ...watchSettings(d.userId, rec.id) };
       });
       watch.post("/events", async (req) => {
         const d = device(req);
@@ -375,7 +392,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
           publish(r.rec);
           schedule(r.rec);
         }
-        return { rev: r.rec.state.revision, ack: r.ack, s: service.view(r.rec), ...watchSettings(d.userId) };
+        return { rev: r.rec.state.revision, ack: r.ack, s: service.view(r.rec), ...watchSettings(d.userId, r.rec.id) };
+      });
+      watch.post("/debug", async (req) => {
+        const d = device(req);
+        service.addDebugChunk(d.userId, parse(debugChunkSchema, req.body));
+        return { ok: true };
       });
     },
     { prefix: "/watch" },

@@ -7,6 +7,9 @@ Current scope: pairing by numeric code, choosing and starting a workout, current
 rest displayed, reps counted by the wrist accelerometer (`Detector.mc`, thresholds are first guesses to tune on real sets), a confirm-or-correct screen at the end of every set (START, or the target reached), skip rest, pause, reps correction, end of workout. Events stay queued with their ids until the server
 acknowledges them, so a network cut never loses or doubles a rep. Heart rate is read from the wrist sensor and sent every 5 s. Not done yet: loading the whole program for offline use.
 
+Detection debug mode: an admin turns it on in the site settings; the watch then uploads the accelerometer
+samples of every set (`Recorder.mc`). Keep the app open until the "envoi" counter on the rest screen is gone.
+
 Setup of the SDK on WSL2: see `docs/connect-iq-wsl2.md`.
 
 ## Server address (local, never committed)

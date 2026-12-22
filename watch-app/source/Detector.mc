@@ -20,6 +20,7 @@ class Detector {
     var gapDs = 12;         // shortest time between two reps, tenths of a second, set on the site
     var sensitivity = 5;    // 1 (least) to 9 (most), set on the site
     private var _onRep;     // Method called with no argument for each rep
+    var recorder = null;    // debug mode: receives every sample
     private var _on = false;
     private var _base = 0.0;
     private var _smooth = 0.0;
@@ -75,7 +76,11 @@ class Detector {
         var ys = a.y;
         var zs = a.z;
         for (var i = 0; i < xs.size(); i += 1) {
-            if (feed(xs[i], ys[i], zs[i])) {
+            var rep = feed(xs[i], ys[i], zs[i]);
+            if (recorder != null) {
+                recorder.add(xs[i], ys[i], zs[i], rep);
+            }
+            if (rep) {
                 _onRep.invoke();
             }
         }

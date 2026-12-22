@@ -392,7 +392,7 @@ describe("rep sensitivity", () => {
     expect((await me.put("/api/settings", { repSensitivity: 8 })).json.repSensitivity).toBe(8);
     expect((await watch.get("/watch/state")).json.sens).toBe(8);
     expect((await watch.get("/watch/state")).json.gap).toBe(12);
-    expect((await me.put("/api/settings", { repGap: 5 })).json).toEqual({ repSensitivity: 8, repGap: 5, repPeaks: 2 });
+    expect((await me.put("/api/settings", { repGap: 5 })).json).toEqual({ repSensitivity: 8, repGap: 5, repPeaks: 2, detectDebug: false });
     expect((await watch.get("/watch/state")).json.gap).toBe(5);
     expect((await me.put("/api/settings", { repGap: 2 })).status).toBe(400);
     expect((await me.put("/api/settings", { repPeaks: 1 })).json.repPeaks).toBe(1);
@@ -400,5 +400,35 @@ describe("rep sensitivity", () => {
     expect((await me.put("/api/settings", { repPeaks: 3 })).status).toBe(400);
     expect((await me.put("/api/settings", { repSensitivity: 10 })).status).toBe(400);
     expect((await me.put("/api/settings", { repSensitivity: 0 })).status).toBe(400);
+  });
+});
+
+describe("detection debug mode", () => {
+  const piece = (sid: string, extra: object = {}) => ({ set: "watch-set-1", i: 0, sid, e: 1, s: 1, at: 0, d: [1, 2, 1000, 3, 4, 1001], r: [1], cfg: { sens: 5, gap: 12, pk: 2, rate: 25 }, ...extra });
+
+  it("is reserved to admins and off by default", async () => {
+    ctx = await setup();
+    const { me, watch, sessionId } = await startWithWatch(ctx);
+    expect((await watch.get("/watch/state")).json.dbg).toBeUndefined();
+    expect((await me.put("/api/settings", { detectDebug: true })).status).toBe(403);
+    expect((await me.get("/api/debug/detection")).status).toBe(403);
+    expect((await watch.post("/watch/debug", piece(sessionId))).status).toBe(403);
+  });
+
+  it("records a set once, exports it with the confirmed count, then erases it", async () => {
+    ctx = await setup();
+    const { me, watch, sessionId } = await startWithWatch(ctx);
+    ctx.db.prepare("UPDATE users SET role = 'admin'").run();
+    expect((await me.put("/api/settings", { detectDebug: true })).json.detectDebug).toBe(true);
+    expect((await watch.get("/watch/state")).json.dbg).toBe(sessionId);
+    const last = piece(sessionId, { i: 1, at: 2, d: [5, 6, 999], r: [], end: { detected: 1, confirmed: 3, dropped: 0, error: null } });
+    for (const p of [piece(sessionId), piece(sessionId), last]) expect((await watch.post("/watch/debug", p)).status).toBe(200);
+    const { sets } = (await me.get("/api/debug/detection/export")).json;
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ exerciseName: "Dips", detected: 1, confirmed: 3, complete: true, detections: [1] });
+    expect(sets[0].samples).toEqual([[1, 2, 1000], [3, 4, 1001], [5, 6, 999]]);
+    expect((await me.get("/api/debug/detection")).json.sets[0]).toMatchObject({ sampleCount: 3 });
+    expect((await me.del("/api/debug/detection")).status).toBe(204);
+    expect((await me.get("/api/debug/detection")).json.sets).toEqual([]);
   });
 });
