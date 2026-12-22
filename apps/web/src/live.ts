@@ -8,7 +8,14 @@ export interface Plan {
   /** Sets already done, with the load really used (null = none given). */
   done: { exerciseIndex: number; setIndex: number; reps: number; loadKg: number | null }[];
 }
-export interface Live { sessionId?: string; view: SessionView | null; plan: Plan | null; connected: boolean }
+export interface Live {
+  sessionId?: string;
+  view: SessionView | null;
+  plan: Plan | null;
+  connected: boolean;
+  /** Total time of the session when the last state arrived, and when that was. */
+  elapsed?: { sec: number; at: number };
+}
 
 /** State pushed by the server over WebSocket; reconnects by itself. */
 export function useLive(): Live {
@@ -22,9 +29,9 @@ export function useLive(): Live {
       ws = new WebSocket(`${proto}://${location.host}/api/ws`);
       ws.onopen = () => setLive((l) => ({ ...l, connected: true }));
       ws.onmessage = (m) => {
-        const msg = JSON.parse(String(m.data)) as { type: string; sessionId?: string; view?: SessionView; plan?: Plan };
+        const msg = JSON.parse(String(m.data)) as { type: string; sessionId?: string; view?: SessionView; plan?: Plan; elapsedSec?: number };
         const state = msg.type === "state";
-        setLive({ sessionId: state ? msg.sessionId : undefined, view: state ? (msg.view ?? null) : null, plan: state ? (msg.plan ?? null) : null, connected: true });
+        setLive({ sessionId: state ? msg.sessionId : undefined, view: state ? (msg.view ?? null) : null, plan: state ? (msg.plan ?? null) : null, connected: true, elapsed: state && msg.elapsedSec !== undefined ? { sec: msg.elapsedSec, at: Date.now() } : undefined });
       };
       ws.onclose = () => {
         setLive((l) => ({ ...l, connected: false }));
@@ -55,4 +62,17 @@ export function useCountdown(view: SessionView | null): number | null {
   if (!view || base.current.sec === null) return null;
   if (!running) return base.current.sec;
   return Math.max(0, base.current.sec - Math.floor((Date.now() - base.current.at) / 1000));
+}
+
+/** Total time of the session, running until it is finished. */
+export function useElapsed(live: Live): number | null {
+  const [, force] = useState(0);
+  const running = !!live.elapsed && live.view?.phase !== "finished";
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => force((n) => n + 1), 500);
+    return () => clearInterval(t);
+  }, [running]);
+  if (!live.elapsed) return null;
+  return live.elapsed.sec + (running ? Math.floor((Date.now() - live.elapsed.at) / 1000) : 0);
 }

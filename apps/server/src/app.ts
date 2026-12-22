@@ -95,7 +95,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     workout: rec.state.workout,
     done: rec.state.completed.map((c) => ({ exerciseIndex: c.exerciseIndex, setIndex: c.setIndex, reps: c.reps, loadKg: c.loadKg ?? null })),
   });
-  const publish = (rec: SessionRecord) => hub.publish(rec.userId, { type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec) });
+  // Total time since the start, pauses included, as a duration: the screens count on from there.
+  const elapsedSec = (rec: SessionRecord) => Math.max(0, Math.floor(((rec.endedAt ?? now()) - rec.startedAt) / 1000));
+  const screen = (rec: SessionRecord) => ({ type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec), elapsedSec: elapsedSec(rec) });
+  const publish = (rec: SessionRecord) => hub.publish(rec.userId, screen(rec));
 
   function schedule(rec: SessionRecord) {
     if (!opts.timers) return;
@@ -310,7 +313,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         const userId = uid(req);
         hub.add(userId, socket);
         const rec = current(userId);
-        socket.send(JSON.stringify(rec ? { type: "state", sessionId: rec.id, view: service.view(rec), plan: plan(rec) } : { type: "idle" }));
+        socket.send(JSON.stringify(rec ? screen(rec) : { type: "idle" }));
       });
     },
     { prefix: "/api" },
