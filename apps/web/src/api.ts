@@ -16,7 +16,8 @@ export interface HrDetail {
   sets: { exerciseIndex: number; setIndex: number; reps: number; targetReps: number; loadKg: number | null; startSec: number | null; endSec: number | null }[];
   samples: [number, number][];
 }
-export interface Settings { repSensitivity: number; repGap: number; repPeaks: number }
+export interface Settings { repSensitivity: number; repGap: number; repPeaks: number; detectDebug: boolean }
+export interface DebugSet { key: string; receivedAt: number; exerciseName: string | null; setNumber: number; detected: number; confirmed: number | null; recorded: number | null; complete: boolean; sampleCount: number }
 export interface Device { id: string; name: string; createdAt: number; lastSeenAt: number | null; revoked: boolean }
 
 export interface HomeSummary { id: string; name: string; role: "owner" | "member"; updatedAt: number }
@@ -72,6 +73,8 @@ export const api = {
   pairingCode: () => call<{ code: string; expiresInSec: number }>("POST", "/api/pairing-codes"),
   settings: () => call<Settings>("GET", "/api/settings"),
   saveSettings: (patch: Partial<Settings>) => call<Settings>("PUT", "/api/settings", patch),
+  debugSets: () => call<{ sets: DebugSet[] }>("GET", "/api/debug/detection").then((r) => r.sets),
+  clearDebug: () => call<void>("DELETE", "/api/debug/detection"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/devices").then((r) => r.devices),
   setLoads: (id: string, sets: { exerciseIndex: number; setIndex: number; loadKg: number | null }[]) => call<{ id: string }>("PUT", `/api/sessions/${id}/loads`, { sets }),
   forgetDevice: (id: string) => call<void>("DELETE", `/api/devices/${id}/record`),

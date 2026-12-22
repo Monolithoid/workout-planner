@@ -42,7 +42,11 @@ class MainView extends WatchUi.View {
     // Rest: the countdown, then what to get ready (the next set, its note and load).
     private function drawRest(dc as Dc, s as Dictionary) as Void {
         var hr = s["heartRate"];
-        line(dc, 10, Graphics.FONT_XTINY, (hr != null) ? "Repos - FC " + hr : "Repos", Graphics.COLOR_LT_GRAY, 55);
+        var top = (hr != null) ? "Repos - FC " + hr : "Repos";
+        if (_client.waitingPieces() > 0) {
+            top = "Repos - envoi " + _client.waitingPieces();  // debug mode: keep the app open until it is gone
+        }
+        line(dc, 10, Graphics.FONT_XTINY, top, Graphics.COLOR_LT_GRAY, 55);
         line(dc, 28, Graphics.FONT_NUMBER_HOT, fmtTime(_client.restRemaining()), COLOR_REST, 90);
 
         var next = s["next"];

@@ -11,7 +11,7 @@ Constraints this protocol respects:
 - Monkey C integers are 32-bit: no millisecond timestamps. The server only sends relative
   durations (`restRemainingSec`).
 - Short, flat JSON (under 2 KB).
-- The watch sends **events**, never raw sensor data.
+- The watch sends **events**, not raw sensor data, except in the detection debug mode (section 7).
 
 All watch endpoints except `/watch/pair` need `Authorization: Bearer <token>`.
 An unknown or revoked token gets `401 {"error":"unauthorized"}`.
@@ -139,6 +139,30 @@ top-level `"sens"` next to `rev` and `s`; the watch applies it to its accelerome
 (higher = detects gentler movements). The same responses carry `"gap"` (shortest time between two
 movement peaks, tenths of a second, 3 to 30) and `"pk"` (peaks that make one rep: 2 when the way up and
 the way down both show, else 1). They are set with `repGap` and `repPeaks` in `/api/settings`.
+
+## 7. Detection debug mode
+
+An admin can turn it on for their own account (`PUT /api/settings {"detectDebug":true}`). The responses that
+carry `sens` then also carry `"dbg":"<sessionId>"`, and the watch uploads the accelerometer samples of each
+set that has reps to count. It costs a lot of battery.
+
+```
+POST /watch/debug
+{"set":"1790000000-s1","i":0,"sid":"<sessionId>","e":1,"s":2,"at":0,
+ "cfg":{"sens":5,"gap":12,"pk":2,"rate":25},
+ "d":[12,-40,1003, 15,-38,998],
+ "r":[37,88]}
+-> 200 {"ok":true}
+-> 403 {"error":"debug_off"}           (drop what is waiting)
+```
+
+- One request per piece of about 4 s; `i` numbers the pieces of a set (a resend changes nothing), `at` is the
+  index of the first sample of the piece, `d` holds x, y, z in milli-g, `r` the samples where a rep was counted.
+- The last piece adds `"end":{"detected":7,"confirmed":8,"dropped":0,"error":null}` (`confirmed` is null when
+  the set was not validated on the watch).
+- Events go first: pieces are only sent when no event is waiting.
+- The admin downloads or erases the recordings from the site settings (`GET /api/debug/detection/export`,
+  `DELETE /api/debug/detection`).
 
 ## Site API (for reference)
 

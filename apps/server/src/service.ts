@@ -10,7 +10,7 @@ import {
   type SessionView,
   type Workout,
 } from "@workout/session";
-import type { Equipment, SiteEvent, WatchEvent } from "@workout/shared";
+import type { DebugChunk, Equipment, SiteEvent, WatchEvent } from "@workout/shared";
 import { tx, type DB } from "./db.js";
 
 export class HttpError extends Error {
@@ -114,6 +114,78 @@ export class Service {
     this.db.prepare("UPDATE users SET rep_gap_ds = ? WHERE id = ?").run(value, userId);
   }
 
+  // ---- detection debug mode (admins only) ----
+
+  /** On only while the user is an admin: a demoted admin stops recording. */
+  getDetectDebug(userId: string): boolean {
+    const r = this.db.prepare("SELECT detect_debug AS v FROM users WHERE id = ? AND role = 'admin'").get(userId) as { v: number } | undefined;
+    return r?.v === 1;
+  }
+  setDetectDebug(userId: string, on: boolean): void {
+    if (this.userRow(userId).role !== "admin") throw new HttpError(403, "admin_only");
+    this.db.prepare("UPDATE users SET detect_debug = ? WHERE id = ?").run(on ? 1 : 0, userId);
+  }
+  addDebugChunk(userId: string, chunk: DebugChunk): void {
+    if (!this.getDetectDebug(userId)) throw new HttpError(403, "debug_off");
+    this.db.prepare("INSERT OR IGNORE INTO detection_chunks (user_id, set_key, idx, data, received_at) VALUES (?, ?, ?, ?, ?)").run(userId, chunk.set, chunk.i, JSON.stringify(chunk), this.now());
+    // Keep the database small: the newest 5000 pieces (over 5 hours of sets).
+    this.db
+      .prepare("DELETE FROM detection_chunks WHERE user_id = ? AND rowid NOT IN (SELECT rowid FROM detection_chunks WHERE user_id = ? ORDER BY rowid DESC LIMIT 5000)")
+      .run(userId, userId);
+  }
+  clearDebug(userId: string): void {
+    this.db.prepare("DELETE FROM detection_chunks WHERE user_id = ?").run(userId);
+  }
+  /** Recorded sets, oldest first: samples put back together, with what the session kept for that set. */
+  debugSets(userId: string) {
+    const rows = this.db.prepare("SELECT set_key, data, received_at FROM detection_chunks WHERE user_id = ? ORDER BY received_at, set_key, idx").all(userId) as Row[];
+    const byKey = new Map<string, { at: number; chunks: DebugChunk[] }>();
+    for (const row of rows) {
+      const g = byKey.get(String(row.set_key)) ?? { at: Number(row.received_at), chunks: [] };
+      g.chunks.push(JSON.parse(String(row.data)) as DebugChunk);
+      byKey.set(String(row.set_key), g);
+    }
+    return [...byKey].map(([key, { at, chunks }]) => {
+      chunks.sort((a, b) => a.i - b.i);
+      const first = chunks[0]!;
+      const end = chunks.find((c) => c.end)?.end;
+      const found = this.sessionById(first.sid);
+      const rec = found?.userId === userId ? found : undefined;
+      const done = rec?.state.completed.find((c) => c.exerciseIndex === first.e - 1 && c.setIndex === first.s - 1);
+      const from = done?.startedAt;
+      const to = done?.endedAt;
+      // null where a piece never arrived.
+      const samples: ([number, number, number] | null)[] = [];
+      for (const c of chunks) {
+        for (let k = 0; k * 3 + 2 < c.d.length; k++) {
+          while (samples.length < c.at + k) samples.push(null);
+          samples[c.at + k] = [c.d[k * 3]!, c.d[k * 3 + 1]!, c.d[k * 3 + 2]!];
+        }
+      }
+      return {
+        key,
+        receivedAt: at,
+        sessionId: first.sid,
+        exerciseName: rec?.state.workout.exercises[first.e - 1]?.name ?? null,
+        exerciseNumber: first.e,
+        setNumber: first.s,
+        config: first.cfg,
+        targetReps: done?.targetReps ?? null,
+        detected: end?.detected ?? chunks.reduce((n, c) => n + c.r.length, 0),
+        confirmed: end?.confirmed ?? null,
+        /** Reps kept in the history for this set (may come from the site). */
+        recorded: done?.reps ?? null,
+        complete: !!end && !samples.includes(null),
+        droppedPieces: end?.dropped ?? null,
+        sensorError: end?.error ?? null,
+        /** `[seconds from the start of the set, bpm]`, to compare with fatigue. */
+        heartRate: from === undefined || to === undefined ? [] : (rec?.state.hrSamples ?? []).filter(([t]) => t >= from && t <= to).map(([t, bpm]) => [Math.round((t - from) / 1000), bpm]),
+        detections: chunks.flatMap((c) => c.r),
+        samples,
+      };
+    });
+  }
+
   listUsers(): UserListItem[] {
     const rows = this.db.prepare("SELECT * FROM users ORDER BY created_at, email").all() as Row[];
     return rows.map((r) => ({ ...this.toUser(r), createdAt: Number(r.created_at), lastLoginAt: r.last_login_at === null ? null : Number(r.last_login_at) }));
@@ -160,6 +232,7 @@ export class Service {
       run("DELETE FROM workouts WHERE user_id = ?");
       run("DELETE FROM devices WHERE user_id = ?");
       run("DELETE FROM pairing_codes WHERE user_id = ?");
+      run("DELETE FROM detection_chunks WHERE user_id = ?");
       run("DELETE FROM home_members WHERE user_id = ?");
       run("DELETE FROM homes WHERE owner_id = ?"); // its members go with it
       run("DELETE FROM users WHERE id = ?"); // sign-in sessions cascade
