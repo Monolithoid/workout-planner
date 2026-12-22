@@ -14,7 +14,7 @@
     "dev:google": "npm run dev:google -w @workout/server & npm run dev -w @workout/web"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
