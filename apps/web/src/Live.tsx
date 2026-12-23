@@ -4,22 +4,6 @@ import { api, fmtDuration } from "./api";
 import { confirmDialog } from "./Dialog";
 import { useCountdown, useElapsed, type Live, type Plan } from "./live";
 
-/** Keep the screen on while a session is shown (phone propped up, TV). */
-function useWakeLock(on: boolean) {
-  useEffect(() => {
-    if (!on || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    const take = () => void navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => undefined);
-    take();
-    const again = () => document.visibilityState === "visible" && take();
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      document.removeEventListener("visibilitychange", again);
-      void lock?.release();
-    };
-  }, [on]);
-}
-
 /** "4 × 10 · 20 kg · repos 90 s" */
 function summarize(ex: PlannedExercise): string {
   const first = ex.sets[0];
@@ -152,7 +136,6 @@ export function LiveScreen({ live, onClose }: { live: Live; onClose: () => void 
   const [sheet, setSheet] = useState(false);
   /** The set whose load is being typed ("exercise.set"): the field stays closed otherwise. */
   const [editing, setEditing] = useState("");
-  useWakeLock(!!v && v.phase !== "finished");
   if (!v) return <p className="empty">Aucune séance en cours. Lance-en une depuis « Séances ».</p>;
   const send = (e: Record<string, unknown>) => void api.event(e).catch(() => undefined);
   const exs = live.plan?.workout.exercises ?? [];
