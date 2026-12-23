@@ -11,6 +11,7 @@ import { Import, copy } from "./Import";
 import { workoutToDoc, workoutToMarkdown } from "@workout/shared";
 import { LiveScreen } from "./Live";
 import { useLive } from "./live";
+import { useWakeLock } from "./wakeLock";
 import { WatchSimulator } from "./Watch";
 
 type Tab = "workouts" | "homes" | "live" | "watch" | "history" | "devices" | "admin" | "import" | "settings";
@@ -21,6 +22,7 @@ const ADMIN_ONLY: Tab[] = ["watch", "admin"];
 /** Signed-out screen, or the app once /api/me answers. */
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  useWakeLock();
   useEffect(() => {
     api.me().then(setMe).catch(() => setMe(null));
   }, []);
