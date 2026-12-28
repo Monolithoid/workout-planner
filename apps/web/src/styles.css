@@ -103,6 +103,23 @@ textarea { width:100%; background:var(--card); color:var(--fg); border:1px solid
 .issues { padding-left:1.2rem; } .issues li { margin:.3rem 0; } .issues code { background:var(--card); padding:.1rem .4rem; border-radius:.3rem; color:var(--warn); }
 .preview { background:var(--card); border:1px solid var(--line); border-radius:.5rem; padding:.8rem 1rem; display:grid; gap:.3rem; }
 
+/* Workout editor: text and rendered sheet side by side; one at a time on a narrow screen. */
+.editor-panes { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.8rem; height:65dvh; margin:.6rem 0; }
+.editor-panes textarea { height:100%; resize:none; }
+.rendered { background:var(--card); border:1px solid var(--line); border-radius:.4rem; padding:0 .8rem; overflow:auto; overflow-wrap:anywhere; }
+.rendered.stale > :not(.error) { opacity:.45; }
+.rendered h4 { margin:1.2rem 0 .3rem; font-size:1.05rem; }
+.rendered p { margin:.3rem 0; } .rendered .pre { white-space:pre-wrap; }
+.rendered table { display:table; font-size:.9rem; }
+.rendered td, .rendered th { padding:.3rem .25rem; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:normal; }
+.editor-toggle { display:none; }
+@media (max-width:800px) {
+  .editor-toggle { display:inline-block; }
+  .editor-panes { grid-template-columns:minmax(0,1fr); }
+  .editor-panes > .rendered, .editor-panes.show-preview > textarea { display:none; }
+  .editor-panes.show-preview > .rendered { display:block; }
+}
+
 .sheet { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; }
 .sheet-body { background:var(--card); color:inherit; width:100%; max-height:92dvh; overflow:auto; padding:1rem; border-radius:1rem 1rem 0 0; text-align:left; padding-bottom:max(1rem, env(safe-area-inset-bottom)); }
 .sheet-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; position:sticky; top:-1rem; background:inherit; padding:.3rem 0; }

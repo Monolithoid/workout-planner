@@ -29,7 +29,7 @@ export function Issues({ issues }: { issues: FormatIssue[] }) {
   );
 }
 
-const restLabel = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s > 60 ? `${Math.floor(s / 60)} min ${s % 60}` : `${s} s`);
+export const restLabel = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : s > 60 ? `${Math.floor(s / 60)} min ${s % 60}` : `${s} s`);
 
 function WorkoutPreview({ w }: { w: WorkoutInput }) {
   return (
